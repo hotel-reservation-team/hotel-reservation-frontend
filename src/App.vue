@@ -1,7 +1,9 @@
-<script setup>
-import HelloWorld from './components/HelloWorld.vue'
-</script>
+<script>
+import ResetPassword from './views/auth/ResetPassword.vue';
 
+
+</script>
 <template>
-  <HelloWorld />
+
+  <router-view />
 </template>
