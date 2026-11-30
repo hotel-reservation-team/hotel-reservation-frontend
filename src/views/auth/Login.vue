@@ -5,7 +5,7 @@
     <div class="w-full max-w-md bg-white p-5 sm:p-8 md:p-10 rounded-2xl shadow-sm border border-gray-100">
 
       <!-- Logo -->
-      <div class="flex justify-center mb-7">
+      <div class="flex justify-center mb-3">
         <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#F4F8F1]
                     flex items-center justify-center border border-[#DCE6DC]">
           <UserRound :size="40" :strokeWidth="1.5" class="text-[#174A3A]" />
@@ -42,15 +42,16 @@
               id="email"
               :aria-invalid="Boolean(emailError)"
               :aria-describedby="emailError ? 'email-error' : undefined"
-              @input="emailError = ''"
+              @input="clearEmailError()"
               placeholder="Enter your email"
               :class="emailError
-                ? 'border-red-500 focus:border-red-500 focus:ring-red-500/10'
+                ? 'border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/10'
                 : 'border-gray-300 focus:border-[#174A3A] focus:ring-[#174A3A]/10'"
               class="w-full px-4 py-3 pr-12 rounded-lg border outline-none transition focus:ring-2"
             />
           </div>
-          <p v-if="emailError" id="email-error" class="mt-1.5 text-sm text-red-600" role="alert">
+          <p v-if="emailError" id="email-error" class="mt-1.5 flex items-start gap-2 text-[14px] text-[#DC2626]" role="alert">
+            <CircleAlert :size="18" class="shrink-0 mt-0.5 text-[#DC2626]" />
             {{ emailError }}
           </p>
         </div>
@@ -69,10 +70,10 @@
               id="password"
               :aria-invalid="Boolean(passwordError)"
               :aria-describedby="passwordError ? 'password-error' : undefined"
-              @input="passwordError = ''"
+              @input="clearPasswordError()"
               placeholder="Enter your password"
               :class="passwordError
-                ? 'border-red-500 focus:border-red-500 focus:ring-red-500/10'
+                ? 'border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/10'
                 : 'border-gray-300 focus:border-[#174A3A] focus:ring-[#174A3A]/10'"
               class="w-full px-4 py-3 pr-12 rounded-lg border outline-none transition focus:ring-2"
             />
@@ -87,7 +88,8 @@
               <EyeOff v-else :size="20" />
             </button>
           </div>
-          <p v-if="passwordError" id="password-error" class="mt-1.5 text-sm text-red-600" role="alert">
+          <p v-if="passwordError" id="password-error" class="mt-1.5 flex items-start gap-2 text-[14px] text-[#DC2626]" role="alert">
+            <CircleAlert :size="18" class="shrink-0 mt-0.5 text-[#DC2626]" />
             {{ passwordError }}
           </p>
         </div>
@@ -171,6 +173,7 @@ import {
   UserRound,
   Mail,
   AlertCircle,
+  CircleAlert,
   CheckCircle
 } from 'lucide-vue-next'
 
@@ -209,15 +212,13 @@ async function handleLogin() {
   emailError.value = ''
   passwordError.value = ''
 
-  // Validate fields before checking credentials.
   if (!email.value) {
-    emailError.value = 'Please enter your email address.'
+    emailError.value = 'Email is required.'
   } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
     emailError.value = 'Please enter a valid email address.'
   }
-
   if (!password.value) {
-    passwordError.value = 'Please enter your password.'
+    passwordError.value = 'Password is required.'
   }
 
   if (emailError.value || passwordError.value) {
@@ -249,6 +250,14 @@ async function handleLogin() {
   }
 
   loading.value = false
+}
+
+function clearEmailError() {
+  if (email.value) emailError.value = ''
+}
+
+function clearPasswordError() {
+  if (password.value) passwordError.value = ''
 }
 </script>
 
