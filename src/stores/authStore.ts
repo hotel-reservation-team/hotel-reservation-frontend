@@ -1,0 +1,58 @@
+import { defineStore } from "pinia";
+import api from "../services/api";
+import { computed, ref } from "vue";
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  role:string;
+  is_active:boolean;
+}
+interface LoginRequest {
+    email: string;
+    password: string;
+}
+export const useAuthStore=defineStore("auth",()=>{
+    const token=ref(localStorage.getItem("token") || "")
+    const user=ref<User|null>
+    (JSON.parse(localStorage.getItem("user") || "null")    )
+     const isAuthenticated = computed(() => !!token.value)
+
+  // Login
+  async function login(req: LoginRequest) {
+    const response = await api.post('/login', req)
+
+    token.value = response.data.token
+    user.value = response.data.user
+
+    localStorage.setItem('token', token.value)
+    localStorage.setItem('user', JSON.stringify(user.value))
+
+    return response.data
+  }
+
+  // Logout
+  async function logout() {
+    try {
+      await api.post('/logout', {}, {
+        headers: {
+          Authorization: `Bearer ${token.value}`
+        }
+      })
+    } finally {
+      token.value = ''
+      user.value = null
+
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+    }
+  }
+   return {
+    token,
+    user,
+    isAuthenticated,
+    login,
+    logout
+  }
+})

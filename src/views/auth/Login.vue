@@ -176,6 +176,8 @@ import {
   CircleAlert,
   CheckCircle
 } from 'lucide-vue-next'
+import api from '../../services/api'
+import { useAuthStore } from '../../stores/authStore'
 
 // Form state
 const email = ref('')
@@ -187,7 +189,7 @@ const passwordInput = ref<HTMLInputElement | null>(null)
 
 const showPassword = ref(false)
 const loading = ref(false)
-
+const authStore=useAuthStore();
 // Feedback state
 const message = ref('')
 const successMessage = ref('')
@@ -197,59 +199,56 @@ onUnmounted(() => {
   if (successToastTimeout) clearTimeout(successToastTimeout)
 })
 
-// Temporary mock account
-const mockUser = {
-  email: 'admin@serey.com',
-  password: '12345678'
-}
 
 async function handleLogin() {
-
-  // Reset previous message
   message.value = ''
   successMessage.value = ''
-  if (successToastTimeout) clearTimeout(successToastTimeout)
+  if(successToastTimeout)clearTimeout(successToastTimeout)
   emailError.value = ''
   passwordError.value = ''
-
-  if (!email.value) {
+  if(!email.value){
     emailError.value = 'Email is required.'
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
+   
+  }else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)){
     emailError.value = 'Please enter a valid email address.'
+    
   }
-  if (!password.value) {
+  if(!password.value){
     passwordError.value = 'Password is required.'
+   
   }
-
-  if (emailError.value || passwordError.value) {
+  if(emailError.value || passwordError.value) {
     await nextTick()
-    if (emailError.value) {
-      emailInput.value?.focus()
-    } else {
-      passwordInput.value?.focus()
-    }
+    if(emailError.value) emailInput.value?.focus()
+    else if(passwordError.value) passwordInput.value?.focus()
+
     return
   }
-
   loading.value = true
-
-  // Simulate API request
-  await new Promise(resolve => setTimeout(resolve, 1000))
-
-  // Check mock credentials
-  if (
-    email.value === mockUser.email &&
-    password.value === mockUser.password
-  ) {
-    successMessage.value = 'Login successful! Welcome back.'
+  try{
+   
+    const response=await authStore.login({
+      email:email.value,
+      password:password.value
+    })
+   
+    successMessage.value = 'Login successful.'
     successToastTimeout = setTimeout(() => {
-      successMessage.value = ''
+    successMessage.value = ''
     }, 3000)
-  } else {
-    message.value = 'Invalid email or password.'
+  } catch (error:any) {
+    if(error.response?.status === 401) {
+      message.value = 'Invalid email or password.'
+    } else if(error.response?.status === 403) {
+      message.value =  'Your account is inactive. Please contact support.'
+    }else if(error.response?.status === 422) {
+      message.value = 'Please check your email and password.'
+    } else {
+      message.value = 'Unable to connect to the server. Please try again.'
+    }
+  } finally {
+    loading.value = false
   }
-
-  loading.value = false
 }
 
 function clearEmailError() {
