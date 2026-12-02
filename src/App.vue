@@ -1,7 +1,11 @@
 <script setup>
-import HelloWorld from './components/HelloWorld.vue'
+import Register from './view/auth/Register.vue';
+
+// import Register from './view/auth/Register.vue';
+
 </script>
 
 <template>
-  <HelloWorld />
+  <!-- <Register/> -->
+   <Register/>
 </template>
