@@ -3,56 +3,41 @@
     <div class="w-full max-w-md bg-white p-5 sm:p-8 md:p-10 rounded-2xl shadow-sm border border-[#DCE6DC]">
       <Transition name="fade" mode="out-in">
 
-<div
-  v-if="resetComplete"
-  key="success"
-  class="w-full py-2 text-center"
-  role="status"
-  aria-live="polite"
->
-  <!-- Success Icon -->
-  <div class="mb-5 flex w-full justify-center">
-    <div class="flex h-25 w-25 items-center justify-center rounded-full bg-[#F0FDF4]">
-      <CircleCheck
-        :size="50"
-        :stroke-width="2.2"
-        color="#16A34A"
-      />
-    </div>
-  </div>
+        <div v-if="resetComplete" key="success" class="w-full py-2 text-center" role="status" aria-live="polite">
+          <!-- Success Icon -->
+          <div class="mb-5 flex w-full justify-center">
+            <div class="flex h-25 w-25 items-center justify-center rounded-full bg-[#F0FDF4]">
+              <CircleCheck :size="50" :stroke-width="2.2" color="#16A34A" />
+            </div>
+          </div>
 
-  <!-- Heading -->
-  <h1 class="text-2xl font-semibold text-[#0F3D2E]">
-    Password Reset Successful!
-  </h1>
+          <!-- Heading -->
+          <h1 class="text-2xl font-semibold text-[#0F3D2E]">
+            Password Reset Successful!
+          </h1>
 
-  <!-- Description -->
-  <p class="mx-auto mt-4 max-w-md text-base leading-relaxed text-[#6B7280]">
-    Your password has been changed successfully. You can now log in with your new password.
-  </p>
+          <!-- Description -->
+          <p class="mx-auto mt-4 max-w-md text-base leading-relaxed text-[#6B7280]">
+            Your password has been changed successfully. You can now log in with your new password.
+          </p>
 
-  <!-- Login Button -->
-  <router-link to="/login">
-    <button
-    type="button"
-    class="mt-7 flex h-[65px] w-full items-center justify-center rounded-2xl bg-[#174A3A] text-lg font-semibold text-white transition duration-200 hover:bg-[#0F3D2E]"
-    
-  >
-    Back to Login
-  </button>
-  </router-link>
+          <!-- Login Button -->
+          <router-link to="/login">
+            <button type="button"
+              class="mt-7 flex h-[65px] w-full items-center justify-center rounded-2xl bg-[#174A3A] text-lg font-semibold text-white transition duration-200 hover:bg-[#0F3D2E]">
+              Back to Login
+            </button>
+          </router-link>
 
-  <!-- Footer -->
-  <p class="mt-4 text-sm text-[#9CA3AF]">
-    Your account is ready. Please login in again.
-  </p>
-</div>
-
-
-
+          <!-- Footer -->
+          <p class="mt-4 text-sm text-[#9CA3AF]">
+            Your account is ready. Please login in again.
+          </p>
+        </div>
         <div v-else key="form">
           <div class="flex justify-center mb-7">
-            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#F4F8F1] flex items-center justify-center border border-[#DCE6DC]">
+            <div
+              class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#F4F8F1] flex items-center justify-center border border-[#DCE6DC]">
               <LockKeyhole :size="40" :stroke-width="1.5" class="text-[#174A3A]" />
             </div>
           </div>
@@ -66,76 +51,60 @@
             <div>
               <label for="new-password" class="block text-sm font-medium text-gray-700 mb-2">New Password</label>
               <div class="relative">
-                <input
-                  ref="newPasswordInput"
-                  id="new-password"
-                  v-model="newPassword"
-                  :type="showNewPassword ? 'text' : 'password'"
-                  autocomplete="new-password"
-                  placeholder="Enter your new password"
-                  :aria-invalid="Boolean(newPasswordError)"
+                <input ref="newPasswordInput" id="new-password" v-model="newPassword"
+                  :type="showNewPassword ? 'text' : 'password'" autocomplete="new-password"
+                  placeholder="Enter your new password" :aria-invalid="Boolean(newPasswordError)"
                   :aria-describedby="newPasswordError ? 'new-password-error' : undefined"
-                  :class="inputClass(Boolean(newPasswordError))"
-                  @input="clearNewPasswordError"
-                />
-                <button
-                  type="button"
-                  :aria-label="showNewPassword ? 'Hide new password' : 'Show new password'"
+                  :class="inputClass(Boolean(newPasswordError))" @input="clearNewPasswordError" />
+                <button type="button" :aria-label="showNewPassword ? 'Hide new password' : 'Show new password'"
                   class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#174A3A] transition"
-                  @click="showNewPassword = !showNewPassword"
-                >
+                  @click="showNewPassword = !showNewPassword">
                   <Eye v-if="!showNewPassword" :size="20" />
                   <EyeOff v-else :size="20" />
                 </button>
               </div>
-              <p v-if="newPasswordError" id="new-password-error"  class="mt-1.5 flex items-start gap-2 text-[14px] text-[#DC2626]" role="alert">
+              <p v-if="newPasswordError" id="new-password-error"
+                class="mt-1.5 flex items-start gap-2 text-[14px] text-[#DC2626]" role="alert">
                 <CircleAlert :size="18" class="shrink-0 mt-0.5 text-[#DC2626]" />
-                {{ newPasswordError }}</p>
+                {{ newPasswordError }}
+              </p>
             </div>
 
             <div>
-              <label for="confirm-password" class="block text-sm font-medium text-gray-700 mb-2">Confirm New Password</label>
+              <label for="confirm-password" class="block text-sm font-medium text-gray-700 mb-2">Confirm New
+                Password</label>
               <div class="relative">
-                <input
-                  ref="confirmPasswordInput"
-                  id="confirm-password"
-                  v-model="confirmPassword"
-                  :type="showConfirmPassword ? 'text' : 'password'"
-                  autocomplete="new-password"
-                  placeholder="Enter your new password again"
-                  :aria-invalid="Boolean(confirmPasswordError)"
+                <input ref="confirmPasswordInput" id="confirm-password" v-model="confirmPassword"
+                  :type="showConfirmPassword ? 'text' : 'password'" autocomplete="new-password"
+                  placeholder="Enter your new password again" :aria-invalid="Boolean(confirmPasswordError)"
                   :aria-describedby="confirmPasswordError ? 'confirm-password-error' : undefined"
-                  :class="inputClass(Boolean(confirmPasswordError))"
-                  @input="clearConfirmPasswordError"
-                />
-                <button
-                  type="button"
+                  :class="inputClass(Boolean(confirmPasswordError))" @input="clearConfirmPasswordError" />
+                <button type="button"
                   :aria-label="showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'"
                   class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#174A3A] transition"
-                  @click="showConfirmPassword = !showConfirmPassword"
-                >
+                  @click="showConfirmPassword = !showConfirmPassword">
                   <Eye v-if="!showConfirmPassword" :size="20" />
                   <EyeOff v-else :size="20" />
                 </button>
               </div>
-              <p v-if="confirmPasswordError" id="confirm-password-error"  class="mt-1.5 flex items-start gap-2 text-[14px] text-[#DC2626]" role="alert">
-                  <CircleAlert :size="18" class="shrink-0 mt-0.5 text-[#DC2626]" />
-                {{ confirmPasswordError }}</p>
+              <p v-if="confirmPasswordError" id="confirm-password-error"
+                class="mt-1.5 flex items-start gap-2 text-[14px] text-[#DC2626]" role="alert">
+                <CircleAlert :size="18" class="shrink-0 mt-0.5 text-[#DC2626]" />
+                {{ confirmPasswordError }}
+              </p>
             </div>
 
-           
 
-            <button
-              type="submit"
-              :disabled="loading"
-              class="w-full py-3 bg-[#174A3A] text-white font-semibold rounded-lg hover:bg-[#0F3D2E] transition duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
+
+            <button type="submit" :disabled="loading"
+              class="w-full py-3 bg-[#174A3A] text-white font-semibold rounded-lg hover:bg-[#0F3D2E] transition duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
               {{ loading ? 'Resetting password...' : 'Save New Password' }}
             </button>
           </form>
 
           <div class="text-center mt-7">
-            <RouterLink to="/login" class="text-sm font-semibold text-[#174A3A] hover:underline">Back to Login</RouterLink>
+            <RouterLink to="/login" class="text-sm font-semibold text-[#174A3A] hover:underline">Back to Login
+            </RouterLink>
           </div>
         </div>
       </Transition>
