@@ -34,14 +34,14 @@ const router=createRouter({
     routes
 })
 
-router.beforeEach((to) => {
-    if (to.path === '/forgot-password') {
-        sessionStorage.removeItem('serey-password-reset-complete')
-    }
+// router.beforeEach((to) => {
+//     if (to.path === '/forgot-password') {
+//         sessionStorage.removeItem('serey-password-reset-complete')
+//     }
 
-    if (to.path === '/reset-password' && sessionStorage.getItem('serey-password-reset-complete') === 'true') {
-        return { path: '/login', replace: true }
-    }
-})
+//     if (to.path === '/reset-password' && sessionStorage.getItem('serey-password-reset-complete') === 'true') {
+//         return { path: '/login', replace: true }
+//     }
+// })
 
 export default router;

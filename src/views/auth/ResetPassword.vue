@@ -123,7 +123,13 @@
                 {{ confirmPasswordError }}</p>
             </div>
 
-           
+            <p
+                v-if="formError"
+                class="text-sm text-[#DC2626]"
+                role="alert"
+              >
+                {{ formError }}
+            </p>
 
             <button
               type="submit"
@@ -131,6 +137,7 @@
               class="w-full py-3 bg-[#174A3A] text-white font-semibold rounded-lg hover:bg-[#0F3D2E] transition duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {{ loading ? 'Resetting password...' : 'Save New Password' }}
+             
             </button>
           </form>
 
@@ -145,10 +152,12 @@
 
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { CheckCircle, CircleAlert, CircleCheck, Eye, EyeOff, LockKeyhole } from 'lucide-vue-next'
+import { useRoute} from 'vue-router'
+import {  CircleAlert, CircleCheck, Eye, EyeOff, LockKeyhole } from 'lucide-vue-next'
+import axios from 'axios'
+import api from '../../services/api'
 
-const router = useRouter()
+const route = useRoute()
 const newPassword = ref('')
 const confirmPassword = ref('')
 const newPasswordInput = ref<HTMLInputElement | null>(null)
@@ -161,7 +170,8 @@ const formError = ref('')
 const loading = ref(false)
 const resetComplete = ref(false)
 
-
+const email=ref(String(route.query.email || ''));
+const token=ref(String(route.query.token || ''));
 
 function inputClass(invalid: boolean) {
   return [
@@ -219,14 +229,38 @@ async function handleReset() {
     return
   }
 
+  if (!email.value || !token.value) {
+    formError.value = 'Invalid or missing reset link.'
+    return
+  }
+
   loading.value = true
+
   try {
-    // Mock the future password reset API request.
-    await new Promise<void>(resolve => setTimeout(resolve, 800))
+    const response = await api.post('/reset-password',{
+      email: email.value,
+      token: token.value,
+      password: newPassword.value,
+      password_confirmation: confirmPassword.value,
+    })
+
     resetComplete.value = true
-    sessionStorage.setItem('serey-password-reset-complete', 'true')
-  } catch {
-    formError.value = 'Unable to reset your password. Please try again.'
+
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) {
+      const status = error.response?.status
+      const message = error.response?.data?.message
+
+      if (status === 422) {
+        formError.value = message || 'Invalid or expired reset token.'
+      } else if (status === 500) {
+        formError.value = 'Server error. Please try again later.'
+      } else {
+        formError.value = message || 'Unable to reset password.'
+      }
+    } else {
+      formError.value = 'Something went wrong. Please try again.'
+    }
   } finally {
     loading.value = false
   }
