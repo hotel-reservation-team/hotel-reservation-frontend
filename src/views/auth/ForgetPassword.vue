@@ -130,6 +130,8 @@ import {
   Mail,
   X,
 } from 'lucide-vue-next'
+import api from '../../services/api'
+import axios from 'axios'
 
 const email = ref('')
 const emailError = ref('')
@@ -180,11 +182,25 @@ async function handleSubmit() {
 
   loading.value = true
   try {
-    // Demo-only response so the form and toast can be tested before an API exists.
-    await new Promise(resolve => setTimeout(resolve, 500))
+    await api.post('/forgot-password', {
+      email: email.value,
+    })
     showSuccessToast()
-  } catch {
-    serverError.value = 'Something went wrong. Please try again.'
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) {
+      const status = error.response?.status
+      const message = error.response?.data?.message
+
+      if (status === 404) {
+        emailError.value = message || 'No account was found with this email address.'
+      } else if (status === 422) {
+        emailError.value = message || 'Please check the email address and try again.'
+      } else {
+        serverError.value = message || 'An error occurred. Please try again later.'
+      }
+    } else {
+      serverError.value = 'Something went wrong. Please try again.'
+    }
   } finally {
     loading.value = false
   }

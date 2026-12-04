@@ -104,6 +104,7 @@
           {{ message }}
         </p>
 
+
         <!-- Remember Me -->
         <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 
@@ -176,7 +177,7 @@ import {
   CircleAlert,
   CheckCircle
 } from 'lucide-vue-next'
-import api from '../../services/api'
+import axios from 'axios'
 import { useAuthStore } from '../../stores/authStore'
 
 // Form state
@@ -226,23 +227,41 @@ async function handleLogin() {
   }
   loading.value = true
   try{
-   
-    const response=await authStore.login({
+    await authStore.login({
       email:email.value,
       password:password.value
     })
    
     successMessage.value = 'Login successful.'
     successToastTimeout = setTimeout(() => {
-    successMessage.value = ''
+      successMessage.value = ''
     }, 3000)
-  } catch (error:any) {
-    if(error.response?.status === 401) {
-      message.value = 'Invalid email or password.'
-    } else if(error.response?.status === 403) {
-      message.value =  'Your account is inactive. Please contact support.'
-    }else if(error.response?.status === 422) {
-      message.value = 'Please check your email and password.'
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) {
+      const status = error.response?.status
+      const serverMessage =
+        typeof error.response?.data?.message === 'string'
+          ? error.response.data.message
+          : ''
+
+
+      if (status === 401) {
+        message.value = serverMessage || 'Invalid email or password.'
+      } else if (status === 403) {
+        message.value = serverMessage || 'Your account is inactive. Please contact support.'
+      } else if (status === 422) {
+        message.value = serverMessage || 'Please check your email and password.'
+      } else if (status === 429) {
+        message.value = serverMessage || 'Too many login attempts. Please wait and try again.'
+      } else if (status && status >= 500) {
+        message.value = serverMessage || 'Server error. Please try again later.'
+      } else if (error.code === 'ECONNABORTED') {
+        message.value = 'Request timed out while waiting for the server. Please try again.'
+      } else {
+        message.value = serverMessage || 'Unable to connect to the server. Please try again.'
+      }
+    } else if (error instanceof Error && error.message) {
+      message.value = error.message
     } else {
       message.value = 'Unable to connect to the server. Please try again.'
     }

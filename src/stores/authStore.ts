@@ -6,30 +6,49 @@ interface User {
   id: number;
   name: string;
   email: string;
-  role:string;
-  is_active:boolean;
+  role: string;
+  is_active?: boolean;
 }
 interface LoginRequest {
-    email: string;
-    password: string;
+  email: string;
+  password: string;
 }
-export const useAuthStore=defineStore("auth",()=>{
-    const token=ref(localStorage.getItem("token") || "")
-    const user=ref<User|null>
-    (JSON.parse(localStorage.getItem("user") || "null")    )
-     const isAuthenticated = computed(() => !!token.value)
+
+function readStoredUser(): User | null {
+  const raw = localStorage.getItem("user");
+  if (!raw || raw === "undefined") return null;
+  try {
+    return JSON.parse(raw) as User;
+  } catch {
+    localStorage.removeItem("user");
+    return null;
+  }
+}
+
+export const useAuthStore = defineStore("auth", () => {
+  const token = ref(localStorage.getItem("token") || "");
+  const user = ref<User | null>(readStoredUser());
+  const isAuthenticated = computed(() => !!token.value);
 
   // Login
   async function login(req: LoginRequest) {
-    const response = await api.post('/login', req)
+    const response = await api.post("/login", req);
+    const data =
+      typeof response.data === "string"
+        ? JSON.parse(response.data.trim())
+        : response.data;
 
-    token.value = response.data.token
-    user.value = response.data.user
+    if (!data?.token || !data?.user) {
+      throw new Error("Invalid login response from server.");
+    }
 
-    localStorage.setItem('token', token.value)
-    localStorage.setItem('user', JSON.stringify(user.value))
+    token.value = data.token;
+    user.value = data.user;
 
-    return response.data
+    localStorage.setItem("token", token.value);
+    localStorage.setItem("user", JSON.stringify(user.value));
+
+    return data;
   }
 
   // Logout
