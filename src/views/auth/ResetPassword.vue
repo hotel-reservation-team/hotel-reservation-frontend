@@ -244,7 +244,11 @@ async function handleReset() {
       password_confirmation: confirmPassword.value,
     })
 
-    resetComplete.value = true
+    if (response.data.success === true) {
+      resetComplete.value = true
+    } else {
+      formError.value = 'Unable to reset password. Please try again.'
+    }
 
   } catch (error: unknown) {
     if (axios.isAxiosError(error)) {
@@ -254,7 +258,7 @@ async function handleReset() {
       if (status === 422) {
         formError.value = message || 'Invalid or expired reset token.'
       } else if (status === 500) {
-        formError.value = 'Server error. Please try again later.'
+        formError.value = message || 'Server error. Please try again later.'
       } else {
         formError.value = message || 'Unable to reset password.'
       }

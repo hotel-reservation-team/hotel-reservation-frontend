@@ -3,6 +3,8 @@ import Login from "../views/auth/Login.vue";
 import ResetPassword from "../views/auth/ResetPassword.vue";
 import ForgetPassword from "../views/auth/ForgetPassword.vue";
 import Register from "../views/auth/Register.vue";
+import AdminDashboard from "../views/admin/AdminDashboard.vue";
+import DashboadStaff from "../views/staff/DashboadStaff.vue";
 const routes=[
     {
         path:'/',
@@ -28,6 +30,18 @@ const routes=[
         component:Register
 
     },
+    {
+        path:'/admin/admindashboard',
+        component:AdminDashboard,
+        meta:{requireAuth:true,role:'admin'}
+    },
+    {
+        path:'/staff/staffdashboard',
+        component:DashboadStaff,
+        meta:{requireAuth:true,role:'staff'}
+
+    },
+
 ]
 const router=createRouter({
     history:createWebHistory(),

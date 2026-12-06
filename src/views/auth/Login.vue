@@ -179,6 +179,7 @@ import {
 } from 'lucide-vue-next'
 import axios from 'axios'
 import { useAuthStore } from '../../stores/authStore'
+import router from '../../router'
 
 // Form state
 const email = ref('')
@@ -235,7 +236,14 @@ async function handleLogin() {
     successMessage.value = 'Login successful.'
     successToastTimeout = setTimeout(() => {
       successMessage.value = ''
+
     }, 3000)
+    const userRole = authStore.user?.role
+    if (userRole === 'admin') {
+      await router.replace('/admin/admindashboard')
+    } else if (userRole === 'staff') {
+      await router.replace('/staff/staffdashboard')
+    }
   } catch (error: unknown) {
     if (axios.isAxiosError(error)) {
       const status = error.response?.status
