@@ -3,6 +3,7 @@ import Login from "../views/auth/Login.vue";
 import ResetPassword from "../views/auth/ResetPassword.vue";
 import ForgetPassword from "../views/auth/ForgetPassword.vue";
 import Register from "../views/auth/Register.vue";
+import RoomTypes from "../views/RoomTypesView.vue";
 const routes=[
     {
         path:'/',
@@ -28,6 +29,10 @@ const routes=[
         component:Register
 
     },
+    {
+        path:'/roomtypes',
+        component:RoomTypes
+    }
 ]
 const router=createRouter({
     history:createWebHistory(),
