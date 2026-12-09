@@ -1,63 +1,75 @@
-<!-- src/views/RoomTypesView.vue -->
-<script setup>
-import { onMounted, ref } from 'vue';
-import { useRoomTypes } from '../composables/useRoomTypes';
-import RoomTypeFormModal from '../components/room-types/RoomTypeFormModal.vue';
-import DeleteConfirmModal from '../components/room-types/DeleteConfirmModal.vue';
+<!-- src/views/room-types/RoomTypesView.vue -->
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { roomTypeService } from '../../services/roomTypeService';
+import type { RoomType } from '../../types/roomType';
 
-const emit = defineEmits(['view-rooms']);
+const router = useRouter();
 
-const {
-  roomTypes,
-  filteredRoomTypes,
-  capacityOptions,
-  searchQuery,
-  selectedCapacity,
-  loading,
-  submitting,
-  error,
-  fetchRoomTypes,
-  createRoomType,
-  updateRoomType,
-  deleteRoomType,
-  canDeleteRoomType,
-} = useRoomTypes();
+const roomTypes = ref<RoomType[]>([]);
+const loading = ref<boolean>(false);
+const error = ref<string | null>(null);
 
-const isFormOpen = ref(false);
-const editingItem = ref(null);
-const itemToDelete = ref(null);
+const searchQuery = ref<string>('');
+const selectedCapacity = ref<string>('ALL');
+
+const capacityOptions = computed<number[]>(() => {
+  return [...new Set(roomTypes.value.map((r) => Number(r.capacity)))].sort(
+    (a, b) => a - b
+  );
+});
+
+const filteredRoomTypes = computed<RoomType[]>(() => {
+  return roomTypes.value.filter((item) => {
+    const q = searchQuery.value.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      item.name.toLowerCase().includes(q) ||
+      item.code.toLowerCase().includes(q);
+
+    const matchesCapacity =
+      selectedCapacity.value === 'ALL' ||
+      Number(item.capacity) === Number(selectedCapacity.value);
+
+    return matchesSearch && matchesCapacity;
+  });
+});
+
+async function fetchRoomTypes(): Promise<void> {
+  loading.value = true;
+  error.value = null;
+  try {
+    roomTypes.value = await roomTypeService.getAll();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to load room types.';
+  } finally {
+    loading.value = false;
+  }
+}
 
 onMounted(() => {
   fetchRoomTypes();
 });
 
-function openCreateModal() {
-  editingItem.value = null;
-  isFormOpen.value = true;
+function canDelete(item: RoomType): boolean {
+  return item.roomsCount === 0 && item.reservationsCount === 0;
 }
 
-function openEditModal(item) {
-  editingItem.value = { ...item };
-  isFormOpen.value = true;
+function goToCreate(): void {
+  router.push({ name: 'room-type-create' });
 }
 
-async function handleSaveForm(formData) {
-  const ok = editingItem.value
-    ? await updateRoomType(editingItem.value.id, formData)
-    : await createRoomType(formData);
-
-  if (ok) {
-    isFormOpen.value = false;
-    editingItem.value = null;
-  }
+function goToDetail(id: string): void {
+  router.push({ name: 'room-type-detail', params: { id } });
 }
 
-async function handleConfirmDelete() {
-  if (!itemToDelete.value) return;
-  const ok = await deleteRoomType(itemToDelete.value.id);
-  if (ok) {
-    itemToDelete.value = null;
-  }
+function goToEdit(id: string): void {
+  router.push({ name: 'room-type-edit', params: { id } });
+}
+
+function goToDelete(id: string): void {
+  router.push({ name: 'room-type-delete', params: { id } });
 }
 </script>
 
@@ -80,7 +92,7 @@ async function handleConfirmDelete() {
 
         <button
           type="button"
-          @click="openCreateModal"
+          @click="goToCreate"
           class="inline-flex items-center gap-2 rounded-md bg-[#174A3A] px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-[#0F3D2E]"
         >
           <span>+</span>
@@ -88,7 +100,7 @@ async function handleConfirmDelete() {
         </button>
       </div>
 
-      <!-- Error Banner -->
+      <!-- Error State -->
       <div
         v-if="error"
         class="flex items-center justify-between rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#991B1B]"
@@ -104,10 +116,7 @@ async function handleConfirmDelete() {
       </div>
 
       <!-- Loading State -->
-      <div
-        v-if="loading"
-        class="grid grid-cols-1 gap-5 md:grid-cols-3"
-      >
+      <div v-if="loading" class="grid grid-cols-1 gap-5 md:grid-cols-3">
         <div
           v-for="n in 3"
           :key="n"
@@ -115,26 +124,26 @@ async function handleConfirmDelete() {
         />
       </div>
 
-      <!-- Empty State (no room types at all) -->
+      <!-- Empty State -->
       <div
         v-else-if="roomTypes.length === 0"
         class="rounded-xl border border-dashed border-[#DCE6DC] bg-white p-10 text-center"
       >
         <h2 class="text-base font-semibold text-[#0F3D2E]">No room types yet</h2>
         <p class="mt-1 text-sm text-[#6B7280]">
-          Get started by creating your first room category.
+          Create your first room category to get started.
         </p>
         <button
           type="button"
-          @click="openCreateModal"
-          class="mt-4 rounded-md bg-[#174A3A] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#0F3D2E]"
+          @click="goToCreate"
+          class="mt-4 rounded-md bg-[#174A3A] px-4 py-2 text-sm font-medium text-white hover:bg-[#0F3D2E]"
         >
           + Add room type
         </button>
       </div>
 
       <template v-else>
-        <!-- Catalog Section -->
+        <!-- Room Type Catalog -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
             <div>
@@ -187,7 +196,7 @@ async function handleConfirmDelete() {
                       Facilities
                     </p>
                     <p class="mt-0.5 text-xs text-[#0F3D2E]">
-                      {{ (item.facilities || []).join(' · ') || 'None' }}
+                      {{ item.facilities.join(' · ') || 'None' }}
                     </p>
                   </div>
                 </div>
@@ -204,20 +213,20 @@ async function handleConfirmDelete() {
                   </span>
                 </div>
 
-                <div class="mt-3 flex items-center gap-2">
+                <div class="mt-3 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    @click="openEditModal(item)"
-                    class="rounded-md border border-[#DCE6DC] bg-white px-3 py-1.5 text-xs font-medium text-[#174A3A] transition hover:bg-[#F4F8F1]"
+                    @click="goToDetail(item.id)"
+                    class="rounded-md border border-[#DCE6DC] bg-white px-3 py-1.5 text-xs font-medium text-[#174A3A] hover:bg-[#F4F8F1]"
                   >
-                    Edit
+                    View detail
                   </button>
                   <button
                     type="button"
-                    @click="emit('view-rooms', item)"
-                    class="rounded-md border border-[#DCE6DC] bg-white px-3 py-1.5 text-xs font-medium text-[#174A3A] transition hover:bg-[#F4F8F1]"
+                    @click="goToEdit(item.id)"
+                    class="rounded-md border border-[#DCE6DC] bg-white px-3 py-1.5 text-xs font-medium text-[#174A3A] hover:bg-[#F4F8F1]"
                   >
-                    View rooms
+                    Edit
                   </button>
                 </div>
               </div>
@@ -225,7 +234,7 @@ async function handleConfirmDelete() {
           </div>
         </div>
 
-        <!-- Table Section -->
+        <!-- Room Type List Table -->
         <div class="rounded-xl border border-[#DCE6DC] bg-white p-5 shadow-xs">
           <div class="mb-4">
             <h2 class="text-base font-semibold text-[#0F3D2E]">Room type list</h2>
@@ -234,7 +243,6 @@ async function handleConfirmDelete() {
             </p>
           </div>
 
-          <!-- Search & Capacity Filter -->
           <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <input
               v-model="searchQuery"
@@ -248,17 +256,12 @@ async function handleConfirmDelete() {
               class="rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#0F3D2E] focus:border-[#174A3A] focus:outline-none"
             >
               <option value="ALL">All capacities</option>
-              <option
-                v-for="cap in capacityOptions"
-                :key="cap"
-                :value="cap"
-              >
+              <option v-for="cap in capacityOptions" :key="cap" :value="String(cap)">
                 {{ cap }} guests
               </option>
             </select>
           </div>
 
-          <!-- Filtered Empty State -->
           <div
             v-if="filteredRoomTypes.length === 0"
             class="rounded-lg border border-[#DCE6DC] bg-[#F4F8F1] py-8 text-center text-sm text-[#6B7280]"
@@ -266,7 +269,6 @@ async function handleConfirmDelete() {
             No matching room types found for your filter.
           </div>
 
-          <!-- Data Table -->
           <div v-else class="overflow-x-auto">
             <table class="w-full border-collapse text-left text-sm">
               <thead>
@@ -304,16 +306,24 @@ async function handleConfirmDelete() {
                   <td class="py-3 pl-4 text-right text-xs">
                     <button
                       type="button"
-                      @click="openEditModal(item)"
+                      @click="goToDetail(item.id)"
+                      class="font-medium text-[#174A3A] hover:text-[#0F3D2E]"
+                    >
+                      Detail
+                    </button>
+                    <span class="mx-2 text-[#DCE6DC]">|</span>
+                    <button
+                      type="button"
+                      @click="goToEdit(item.id)"
                       class="font-medium text-[#174A3A] hover:text-[#0F3D2E]"
                     >
                       Edit
                     </button>
-                    <template v-if="canDeleteRoomType(item)">
+                    <template v-if="canDelete(item)">
                       <span class="mx-2 text-[#DCE6DC]">|</span>
                       <button
                         type="button"
-                        @click="itemToDelete = item"
+                        @click="goToDelete(item.id)"
                         class="font-medium text-[#DC2626] hover:text-[#991B1B]"
                       >
                         Delete
@@ -325,29 +335,11 @@ async function handleConfirmDelete() {
             </table>
           </div>
 
-          <div class="mt-3 flex items-center justify-between text-xs text-[#6B7280]">
-            <span>Showing {{ filteredRoomTypes.length }} records</span>
+          <div class="mt-3 text-xs text-[#6B7280]">
+            Showing {{ filteredRoomTypes.length }} records
           </div>
         </div>
       </template>
     </div>
-
-    <!-- Add / Edit Modal -->
-    <RoomTypeFormModal
-      v-if="isFormOpen"
-      :initial-data="editingItem"
-      :submitting="submitting"
-      @close="isFormOpen = false"
-      @save="handleSaveForm"
-    />
-
-    <!-- Delete Confirmation Modal -->
-    <DeleteConfirmModal
-      v-if="itemToDelete"
-      :item-name="itemToDelete.name"
-      :submitting="submitting"
-      @cancel="itemToDelete = null"
-      @confirm="handleConfirmDelete"
-    />
   </section>
 </template>

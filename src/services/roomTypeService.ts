@@ -1,8 +1,10 @@
-// src/services/roomTypeService.js
-const USE_MOCK = true; // Flip to `false` when backend endpoints are ready
+// src/services/roomTypeService.ts
+import type { RoomType, RoomTypePayload } from '../types/roomType';
+
+const USE_MOCK = true; // Flip to false when backend APIs are ready
 const API_BASE = '/api/room-types';
 
-let mockRoomTypes = [
+let mockRoomTypes: RoomType[] = [
   {
     id: 'rt-1',
     name: 'Deluxe King',
@@ -13,7 +15,7 @@ let mockRoomTypes = [
     roomsCount: 24,
     reservationsCount: 5,
     baseRate: 120,
-    status: 'Active', // 'Active' | 'Draft'
+    status: 'Active',
     imageUrl: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800&auto=format&fit=crop',
   },
   {
@@ -57,10 +59,11 @@ let mockRoomTypes = [
   },
 ];
 
-const delay = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
+const delay = (ms = 250): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 export const roomTypeService = {
-  async getAll() {
+  async getAll(): Promise<RoomType[]> {
     if (USE_MOCK) {
       await delay();
       return structuredClone(mockRoomTypes);
@@ -70,10 +73,22 @@ export const roomTypeService = {
     return res.json();
   },
 
-  async create(payload) {
+  async getById(id: string): Promise<RoomType> {
     if (USE_MOCK) {
       await delay();
-      const created = {
+      const found = mockRoomTypes.find((item) => item.id === id);
+      if (!found) throw new Error('Room type not found');
+      return structuredClone(found);
+    }
+    const res = await fetch(`${API_BASE}/${id}`);
+    if (!res.ok) throw new Error('Failed to load room type details');
+    return res.json();
+  },
+
+  async create(payload: RoomTypePayload): Promise<RoomType> {
+    if (USE_MOCK) {
+      await delay();
+      const created: RoomType = {
         ...payload,
         id: `rt-${Date.now()}`,
         roomsCount: 0,
@@ -91,16 +106,16 @@ export const roomTypeService = {
     return res.json();
   },
 
-  async update(id, payload) {
+  async update(id: string, payload: RoomTypePayload): Promise<RoomType> {
     if (USE_MOCK) {
       await delay();
-      const index = mockRoomTypes.findIndex((item) => item.id === id);
-      if (index === -1) throw new Error('Room type not found');
-      mockRoomTypes[index] = { ...mockRoomTypes[index], ...payload };
-      return structuredClone(mockRoomTypes[index]);
+      const idx = mockRoomTypes.findIndex((item) => item.id === id);
+      if (idx === -1) throw new Error('Room type not found');
+      mockRoomTypes[idx] = { ...mockRoomTypes[idx], ...payload };
+      return structuredClone(mockRoomTypes[idx]);
     }
     const res = await fetch(`${API_BASE}/${id}`, {
-      method: 'PUT', // or PATCH depending on your backend team
+      method: 'PUT', // or PATCH
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -108,18 +123,18 @@ export const roomTypeService = {
     return res.json();
   },
 
-  async remove(id) {
+  async remove(id: string): Promise<void> {
     if (USE_MOCK) {
       await delay();
       const target = mockRoomTypes.find((item) => item.id === id);
-      if (target && (target.roomsCount > 0 || target.reservationsCount > 0)) {
-        throw new Error('Cannot delete a room type that has assigned rooms or reservations.');
+      if (!target) throw new Error('Room type not found');
+      if (target.roomsCount > 0 || target.reservationsCount > 0) {
+        throw new Error('Cannot delete a room type with assigned rooms or reservations.');
       }
       mockRoomTypes = mockRoomTypes.filter((item) => item.id !== id);
-      return { success: true };
+      return;
     }
     const res = await fetch(`${API_BASE}/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete room type');
-    return res.json();
   },
 };
