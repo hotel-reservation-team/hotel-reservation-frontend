@@ -6,7 +6,6 @@ import Register from "../views/auth/Register.vue";
 import RoomTypesView from "../views/room-types/RoomTypesView.vue";
 import RoomTypeFormView from "../views/room-types/RoomTypeFormView.vue";
 import RoomTypeDetailView from "../views/room-types/RoomTypeDetailView.vue";
-import RoomTypeDeleteView from "../views/room-types/RoomTypeDeleteView.vue";
 const routes=[
     {
         path:'/',
@@ -52,12 +51,6 @@ const routes=[
         path:'/room-types/:id/edit',
         name:'room-type-edit',
         component:RoomTypeFormView,
-        props: true,
-    },
-    {
-        path:'/room-types/:id/delete',
-        name:'room-type-delete',
-        component:RoomTypeDeleteView,
         props: true,
     },
     {

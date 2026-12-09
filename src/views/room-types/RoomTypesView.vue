@@ -4,12 +4,15 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { roomTypeService } from '../../services/roomTypeService';
 import type { RoomType } from '../../types/roomType';
+import DeleteConfirmModal from '../../components/room-types/DeleteConfirmModal.vue';
 
 const router = useRouter();
 
 const roomTypes = ref<RoomType[]>([]);
 const loading = ref<boolean>(false);
+const deleting = ref<boolean>(false);
 const error = ref<string | null>(null);
+const itemToDelete = ref<RoomType | null>(null);
 
 const searchQuery = ref<string>('');
 const selectedCapacity = ref<string>('ALL');
@@ -53,23 +56,47 @@ onMounted(() => {
 });
 
 function canDelete(item: RoomType): boolean {
-  return item.roomsCount === 0 && item.reservationsCount === 0;
+  return (item.roomsCount ?? 0) === 0 && (item.reservationsCount ?? 0) === 0;
 }
 
 function goToCreate(): void {
   router.push({ name: 'room-type-create' });
 }
 
-function goToDetail(id: string): void {
-  router.push({ name: 'room-type-detail', params: { id } });
+function goToDetail(id: string | number): void {
+  router.push({ name: 'room-type-detail', params: { id: String(id) } });
 }
 
-function goToEdit(id: string): void {
-  router.push({ name: 'room-type-edit', params: { id } });
+function goToEdit(id: string | number): void {
+  router.push({ name: 'room-type-edit', params: { id: String(id) } });
 }
 
-function goToDelete(id: string): void {
-  router.push({ name: 'room-type-delete', params: { id } });
+function openDeleteModal(item: RoomType): void {
+  error.value = null;
+  itemToDelete.value = item;
+}
+
+function closeDeleteModal(): void {
+  if (deleting.value) return;
+  itemToDelete.value = null;
+}
+
+async function handleConfirmDelete(): Promise<void> {
+  if (!itemToDelete.value) return;
+  deleting.value = true;
+  error.value = null;
+
+  try {
+    const targetId = itemToDelete.value.id;
+    await roomTypeService.remove(targetId);
+    roomTypes.value = roomTypes.value.filter((item) => item.id !== targetId);
+    itemToDelete.value = null;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to delete room type.';
+    itemToDelete.value = null;
+  } finally {
+    deleting.value = false;
+  }
 }
 </script>
 
@@ -196,7 +223,7 @@ function goToDelete(id: string): void {
                       Facilities
                     </p>
                     <p class="mt-0.5 text-xs text-[#0F3D2E]">
-                      {{ item.facilities.join(' · ') || 'None' }}
+                      {{ (item.facilities ?? []).join(' · ') || 'None' }}
                     </p>
                   </div>
                 </div>
@@ -205,7 +232,7 @@ function goToDelete(id: string): void {
               <div class="border-t border-[#DCE6DC] px-4 py-3">
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-[#6B7280]">
-                    {{ item.capacity }} guests · {{ item.roomsCount }} rooms
+                    {{ item.capacity }} guests · {{ item.roomsCount ?? 0 }} rooms
                   </span>
                   <span class="text-sm font-semibold text-[#0F3D2E]">
                     ${{ item.baseRate }}
@@ -290,7 +317,7 @@ function goToDelete(id: string): void {
                   <td class="py-3 pr-4 font-medium text-[#0F3D2E]">{{ item.name }}</td>
                   <td class="px-4 py-3 font-mono text-xs text-[#6B7280]">{{ item.code }}</td>
                   <td class="px-4 py-3 text-[#6B7280]">{{ item.capacity }} guests</td>
-                  <td class="px-4 py-3 text-[#6B7280]">{{ item.roomsCount }} rooms</td>
+                  <td class="px-4 py-3 text-[#6B7280]">{{ item.roomsCount ?? 0 }} rooms</td>
                   <td class="px-4 py-3">
                     <span
                       class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
@@ -323,7 +350,7 @@ function goToDelete(id: string): void {
                       <span class="mx-2 text-[#DCE6DC]">|</span>
                       <button
                         type="button"
-                        @click="goToDelete(item.id)"
+                        @click="openDeleteModal(item)"
                         class="font-medium text-[#DC2626] hover:text-[#991B1B]"
                       >
                         Delete
@@ -341,5 +368,15 @@ function goToDelete(id: string): void {
         </div>
       </template>
     </div>
+
+    <DeleteConfirmModal
+      :room-type="itemToDelete"
+      :submitting="deleting"
+      @cancel="closeDeleteModal"
+      @confirm="handleConfirmDelete"
+    />
   </section>
 </template>
+<!-- my next work:
+ 1.edit pages: edit room type, add room type, detail room type
+  -->

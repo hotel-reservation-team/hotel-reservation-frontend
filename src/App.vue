@@ -1,12 +1,11 @@
-<script setup lang>
-// import RoomTypes from './views/room-types/RoomTypesView.vue';
-
-// import ResetPassword from './views/auth/ResetPassword.vue';
+<script setup lang="ts">
+import RoomTypesView from './views/room-types/RoomTypesView.vue';
 
 </script>
+
 <template>
 
   <router-view />
-    <!-- <RoomTypes/>
-    -->
+<!-- <RoomTypesView/> -->
+
 </template>
