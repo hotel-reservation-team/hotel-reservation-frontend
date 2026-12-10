@@ -1,7 +1,7 @@
 
 <template>
   <aside
-    class="flex min-h-screen w-[300px] shrink-0 flex-col
+    class="sticky top-0 flex h-screen shrink-0 flex-col overflow-y-auto
     bg-[#103F31] px-4 pb-5 pt-0 font-sans text-[#E1EAE5]
     max-[640px]:w-[76px] max-[640px]:items-center
     max-[640px]:px-2 max-[640px]:py-4"
@@ -100,6 +100,7 @@ import {
   ChartNoAxesColumnIncreasing,
   ClipboardList,
   LayoutGrid,
+  UserRound,
   Settings,
   UsersRound,
 } from 'lucide-vue-next'
@@ -118,5 +119,6 @@ const navigationItems = [
   { label: 'Reservations', to: '/admin/reservation', icon: CalendarDays },
   { label: 'Reports', to: '/admin/report', icon: ChartNoAxesColumnIncreasing },
   { label: 'Settings', to: '/admin/setting', icon: Settings },
+  
 ]
 </script>

@@ -124,7 +124,7 @@
       />
 
       <!-- Admin Profile -->
-     <router-link to="account">
+     <router-link to="/admin/profile">
          <button
         type="button"
         aria-label="Administrator profile"
@@ -139,17 +139,17 @@
           text-xs font-semibold text-[#174A3A]
           ring-1 ring-inset ring-[#D6E5DA]"
         >
-          A
+          {{ initials }}
         </span>
 
         <!-- Admin Information -->
         <span class="hidden sm:block">
           <span class="block text-xs font-semibold text-[#173D30]">
-            Admin
+            {{ authStore.user?.name || 'Administrator' }}
           </span>
 
           <span class="mt-0.5 block text-[10px] text-[#89938C]">
-            Administrator
+            {{ authStore.user?.role || 'Admin' }}
           </span>
         </span>
 
@@ -165,7 +165,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { useAuthStore } from '../../stores/authStore'
 import {
   Search,
   Bell,
@@ -183,6 +184,14 @@ const searchError = ref('')
 const emit = defineEmits<{
   (e: 'search', query: string): void
 }>()
+
+const authStore = useAuthStore()
+const initials = computed(() => authStore.user?.name
+  ?.split(/\s+/)
+  .filter(Boolean)
+  .slice(0, 2)
+  .map((part) => part[0]?.toUpperCase())
+  .join('') || 'A')
 
 // Open search
 const openSearch = () => {

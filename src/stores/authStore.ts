@@ -6,8 +6,11 @@ interface User {
   id: number;
   name: string;
   email: string;
+  phone?: string | null;
   role: string;
   is_active?: boolean;
+  username?: string;
+  avatar_url?: string | null;
 }
 interface LoginRequest {
   email: string;
@@ -67,11 +70,16 @@ export const useAuthStore = defineStore("auth", () => {
       localStorage.removeItem('user')
     }
   }
+  function syncUser(updatedUser: User) {
+    user.value = updatedUser;
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+  }
    return {
     token,
     user,
     isAuthenticated,
     login,
-    logout
+    logout,
+    syncUser,
   }
 })
