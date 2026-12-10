@@ -305,7 +305,7 @@ async function handleConfirmDelete(): Promise<void> {
                   <th class="px-4 py-2.5">Capacity</th>
                   <th class="px-4 py-2.5">Inventory</th>
                   <th class="px-4 py-2.5">Status</th>
-                  <th class="py-2.5 pl-4 text-right">Actions</th>
+                  <th class="px-4 py-2.5">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#DCE6DC]">
@@ -330,7 +330,7 @@ async function handleConfirmDelete(): Promise<void> {
                       {{ item.status }}
                     </span>
                   </td>
-                  <td class="py-3 pl-4 text-right text-xs">
+                  <td class="py-3 pl-4 text-xs">
                     <button
                       type="button"
                       @click="goToDetail(item.id)"
