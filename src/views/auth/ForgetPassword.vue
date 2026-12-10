@@ -170,7 +170,7 @@ function dismissToast() {
 function showSuccessToast() {
   if (toastTimeout) clearTimeout(toastTimeout)
   successMessage.value = 'Reset link sent successfully!'
-  toastTimeout = setTimeout(dismissToast, 5000)
+  toastTimeout = setTimeout(dismissToast, 3000)
 }
 
 async function handleSubmit() {
@@ -178,33 +178,47 @@ async function handleSubmit() {
 
   emailError.value = ''
   serverError.value = ''
+
   if (!validateEmail()) return
 
   loading.value = true
+
   try {
-    await api.post('/forgot-password', {
+    const response = await api.post('/forgot-password', {
       email: email.value,
     })
-    showSuccessToast()
+
+    if (response.data.success === true) {
+      showSuccessToast()
+    } else {
+      serverError.value =
+        'Unable to send reset email. Please try again.'
+    }
+
   } catch (error: unknown) {
     if (axios.isAxiosError(error)) {
       const status = error.response?.status
-      const message = error.response?.data?.message
+      const serverMessage = error.response?.data?.message
 
-      if (status === 404) {
-        emailError.value = message || 'No account was found with this email address.'
-      } else if (status === 422) {
-        emailError.value = message || 'Please check the email address and try again.'
+      if (status === 422) {
+        emailError.value =
+          serverMessage || 'Please check your email address.'
+      } else if (status === 429) {
+        serverError.value =
+          'Too many requests. Please wait and try again.'
       } else {
-        serverError.value = message || 'An error occurred. Please try again later.'
+        serverError.value =
+          serverMessage || 'Unable to send reset email. Please try again.'
       }
     } else {
-      serverError.value = 'Something went wrong. Please try again.'
+      serverError.value =
+        'Something went wrong. Please try again.'
     }
   } finally {
     loading.value = false
   }
 }
+
 
 onUnmounted(() => {
   if (toastTimeout) clearTimeout(toastTimeout)

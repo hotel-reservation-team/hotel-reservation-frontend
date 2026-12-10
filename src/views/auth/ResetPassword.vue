@@ -118,13 +118,14 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
-import { useRoute} from 'vue-router'
+import { nextTick, onUnmounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {  CircleAlert, CircleCheck, Eye, EyeOff, LockKeyhole } from 'lucide-vue-next'
 import axios from 'axios'
 import api from '../../services/api'
 
 const route = useRoute()
+const router = useRouter()
 const newPassword = ref('')
 const confirmPassword = ref('')
 const newPasswordInput = ref<HTMLInputElement | null>(null)
@@ -136,6 +137,7 @@ const confirmPasswordError = ref('')
 const formError = ref('')
 const loading = ref(false)
 const resetComplete = ref(false)
+let redirectTimeout: ReturnType<typeof setTimeout> | undefined
 
 const email=ref(String(route.query.email || ''));
 const token=ref(String(route.query.token || ''));
@@ -211,7 +213,14 @@ async function handleReset() {
       password_confirmation: confirmPassword.value,
     })
 
-    resetComplete.value = true
+    if (response.data.success === true) {
+      resetComplete.value = true
+      redirectTimeout = setTimeout(() => {
+        router.replace('/login')
+      }, 3000)
+    } else {
+      formError.value = 'Unable to reset password. Please try again.'
+    }
 
   } catch (error: unknown) {
     if (axios.isAxiosError(error)) {
@@ -221,7 +230,7 @@ async function handleReset() {
       if (status === 422) {
         formError.value = message || 'Invalid or expired reset token.'
       } else if (status === 500) {
-        formError.value = 'Server error. Please try again later.'
+        formError.value = message || 'Server error. Please try again later.'
       } else {
         formError.value = message || 'Unable to reset password.'
       }
@@ -232,6 +241,10 @@ async function handleReset() {
     loading.value = false
   }
 }
+
+onUnmounted(() => {
+  if (redirectTimeout) clearTimeout(redirectTimeout)
+})
 
 </script>
 
