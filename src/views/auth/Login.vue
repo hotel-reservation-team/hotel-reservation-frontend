@@ -123,6 +123,7 @@
         </div>
 
         <!-- Login Button -->
+      
         <button
           type="submit"
           :disabled="loading"
@@ -240,8 +241,10 @@ async function handleLogin() {
     }, 3000)
     const userRole = authStore.user?.role
     if (userRole === 'admin') {
-      await router.replace('/admin/admindashboard')
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      await router.replace('/admin/dashboard')
     } else if (userRole === 'staff') {
+      await new Promise(resolve => setTimeout(resolve, 1000))
       await router.replace('/staff/staffdashboard')
     }
   } catch (error: unknown) {
