@@ -5,18 +5,19 @@ import ForgetPassword from "../views/auth/ForgetPassword.vue";
 import Register from "../views/auth/Register.vue";
 import RoomTypesView from "../views/admin/room-types/RoomTypesView.vue";
 import RoomTypeFormView from "../views/admin/room-types/RoomTypeFormView.vue";
-import RoomTypeDetailView from "../views/admin/room-types/RoomTypeDetailView.vue";
 import AdminDashboard from "../views/admin/AdminDashboard.vue";
 import DashboadStaff from "../views/staff/DashboadStaff.vue";
 import Adminlayout from "../Layouts/Adminlayout.vue";
 import AdminUser from "../views/admin/AdminUser.vue";
-import AdminRooms from "../views/admin/AdminRooms.vue";
 import AdminNightRate from "../views/admin/AdminNightRate.vue";
 import AdminReservation from "../views/admin/AdminReservation.vue";
 import AdminReport from "../views/admin/AdminReport.vue";
 import AdminSetting from "../views/admin/Setting/AdminSetting.vue";
 import AdminNotification from "../views/admin/AdminNotification.vue";
 import AdminAccount from "../views/admin/AdminAccount.vue";
+import RoomsView from "../views/admin/rooms/RoomsView.vue";
+import RoomFormView from "../views/admin/rooms/RoomFormView.vue";
+import RoomDetailView from "../views/admin/rooms/RoomDetailView.vue";
 const routes=[
     {
         path:'/',
@@ -80,10 +81,26 @@ const routes=[
                 props: true,
             },
             {
-                path:'room',
-                component:AdminRooms
+                path:'rooms',
+                component:RoomsView
             },
-          
+            {
+                path:'rooms/new',
+                name:'room-create',
+                component:RoomFormView
+            },
+            {
+                path:'rooms/:id',
+                name:'room-detail',
+                component:RoomDetailView,
+                props:true,
+            },
+            {
+                path:'rooms/:id/edit',
+                name:'room-edit',
+                component:RoomFormView,
+                props:true,
+            },
             {
                 path:'nightrate',
                 component:AdminNightRate
