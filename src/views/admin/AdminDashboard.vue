@@ -1,18 +1,18 @@
 <template>
-  <div class="mx-auto w-full max-w-[1500px] space-y-7 pb-8">
+  <div class="mx-auto w-full max-w-[1500px] space-y-5 pb-6 sm:space-y-7 sm:pb-8">
     <DashboardHeader :name="authStore.user?.name" :email="authStore.user?.email" :role="authStore.user?.role" />
 
-    <div v-if="dashboard.error" class="flex flex-col gap-3 rounded-xl border border-[#E8D7B0] bg-[#FFF9EA] px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
+    <div v-if="dashboard.error" class="flex flex-col gap-3 rounded-xl border border-[#E8D7B0] bg-[#FFF9EA] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4" role="alert">
       <div class="flex items-start gap-3"><CircleAlert :size="19" class="mt-0.5 shrink-0 text-[#A17A26]" /><div><p class="text-sm font-semibold text-[#755B22]">Dashboard data could not be loaded</p><p class="mt-1 text-xs leading-5 text-[#806F4C]">{{ dashboard.error }}</p></div></div>
       <button type="button" class="inline-flex h-9 shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-[#D9C99F] bg-white px-3 text-xs font-semibold text-[#6C5726] transition hover:bg-[#FFFDF7] disabled:opacity-60 sm:self-center" :disabled="dashboard.loading" @click="loadDashboard"><RefreshCw :size="14" :class="dashboard.loading ? 'animate-spin' : ''" /> Retry</button>
     </div>
 
     <DashboardSkeleton v-if="dashboard.loading && !dashboard.data" />
     <template v-else>
-      <section aria-label="Property statistics" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Property statistics" class="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-4">
         <StatCard v-for="card in cards" :key="card.title" :title="card.title" :value="card.value" :description="card.description" :icon="card.icon" :format="card.format" />
       </section>
-      <section class="grid grid-cols-1 gap-5 xl:grid-cols-[1.55fr_1fr]">
+      <section class="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[1.55fr_1fr]">
         <RevenueChart :data="dashboard.data?.revenue ?? null" :loading="dashboard.loading" />
         <RoomOccupancy :occupancy="dashboard.data?.occupancy ?? null" :loading="dashboard.loading" />
       </section>

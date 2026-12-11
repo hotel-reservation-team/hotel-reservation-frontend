@@ -11,9 +11,9 @@
       <div v-for="item in 4" :key="item" class="h-8 animate-pulse rounded-lg bg-[#F1F5F1]" />
     </div>
     <template v-else-if="occupancy">
-      <div class="mt-6 flex items-center gap-5 rounded-xl bg-[#F6F9F6] p-4">
-        <div class="relative grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full" :style="ringStyle">
-          <div class="grid h-[58px] w-[58px] place-items-center rounded-full bg-white text-center">
+      <div class="mt-6 flex items-center gap-3 rounded-xl bg-[#F6F9F6] p-3 sm:gap-5 sm:p-4">
+        <div class="relative grid h-16 w-16 shrink-0 place-items-center rounded-full sm:h-[76px] sm:w-[76px]" :style="ringStyle">
+          <div class="grid h-12 w-12 place-items-center rounded-full bg-white text-center sm:h-[58px] sm:w-[58px]">
             <span class="text-base font-bold text-[#183B30]">{{ occupancyPercent }}%</span>
           </div>
         </div>
@@ -22,7 +22,7 @@
             rooms occupied</p>
           <p class="mt-1 text-xs text-[#7C8A82]">Current occupancy rate</p></div>
       </div>
-      <div class="mt-5 grid grid-cols-2 gap-x-4 gap-y-4">
+      <div class="mt-5 grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4">
         <div v-for="row in rows" :key="row.label" class="flex items-center gap-2.5">
           <span class="h-2.5 w-2.5 shrink-0 rounded-full" :class="row.dot" />
           <span class="min-w-0 flex-1 text-xs text-[#6B7280]">{{ row.label }}</span>

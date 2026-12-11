@@ -10,6 +10,16 @@
 
     <!-- Left: Breadcrumb -->
     <div class="flex min-w-0 items-center gap-2">
+      <button
+        type="button"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#315B49] transition hover:bg-[#F1F6F1] focus-visible:outline-2 focus-visible:outline-[#78B88F] lg:hidden"
+        aria-label="Open admin menu"
+        aria-controls="admin-sidebar"
+        :aria-expanded="props.sidebarOpen"
+        @click="emit('toggle-sidebar')"
+      >
+        <Menu :size="20" />
+      </button>
       <span class="truncate text-sm font-semibold tracking-tight text-[#174A3A]">
         Serey Riverside
       </span>
@@ -32,7 +42,7 @@
         @click="searchOpen ? closeSearch() : openSearch()"
         class="flex h-10 w-10 items-center justify-center
         rounded-xl text-[#315B49] transition
-        hover:bg-[#F1F6F1] sm:hidden"
+        hover:bg-[#F1F6F1] lg:hidden"
       >
         <Search :size="19" />
       </button>
@@ -43,11 +53,11 @@
         :class="[
           'absolute left-0 right-0 top-full z-40',
           'border-b border-[#E5ECE6] bg-white p-3 shadow-sm',
-          'sm:static sm:block sm:w-56 sm:border-0 sm:bg-transparent',
-          'sm:p-0 sm:shadow-none lg:w-64',
+          'lg:static lg:block lg:w-56 lg:border-0 lg:bg-transparent',
+          'lg:p-0 lg:shadow-none lg:w-64',
           'transition-[width,transform] duration-200 ease-out hover:scale-[1.04] focus-within:scale-[1.04]',
-          'sm:focus-within:w-64 lg:focus-within:w-80',
-          searchOpen ? 'block' : 'hidden sm:block'
+          'lg:focus-within:w-64 lg:focus-within:w-80',
+          searchOpen ? 'block' : 'hidden lg:block'
         ]"
       >
         <div
@@ -168,6 +178,7 @@
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '../../stores/authStore'
 import {
+  Menu,
   Search,
   Bell,
   ShieldCheck,
@@ -181,8 +192,10 @@ const searchQuery = ref('')
 const searchError = ref('')
 
 // Send search keyword to parent component
+const props = defineProps<{ sidebarOpen: boolean }>();
 const emit = defineEmits<{
   (e: 'search', query: string): void
+  (e: 'toggle-sidebar'): void
 }>()
 
 const authStore = useAuthStore()
@@ -233,6 +246,7 @@ const handleKeyboard = (event: KeyboardEvent) => {
 
   if (event.key === 'Escape') {
     closeSearch()
+    if (props.sidebarOpen) emit('toggle-sidebar')
   }
 }
 
