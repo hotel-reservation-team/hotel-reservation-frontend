@@ -2,9 +2,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { roomTypeService } from '../../services/roomTypeService';
-import type { RoomType } from '../../types/roomType';
-import DeleteConfirmModal from '../../components/room-types/DeleteConfirmModal.vue';
+import { roomTypeService } from '../../../services/roomTypeService';
+import type { RoomType } from '../../../types/roomType';
+import DeleteConfirmModal from '../../../components/admin/room-types/DeleteConfirmModal.vue';
 
 const router = useRouter();
 
@@ -63,9 +63,9 @@ function goToCreate(): void {
   router.push({ name: 'room-type-create' });
 }
 
-function goToDetail(id: string | number): void {
-  router.push({ name: 'room-type-detail', params: { id: String(id) } });
-}
+// function goToDetail(id: string | number): void {
+//   router.push({ name: 'room-type-detail', params: { id: String(id) } });
+// }
 
 function goToEdit(id: string | number): void {
   router.push({ name: 'room-type-edit', params: { id: String(id) } });
@@ -101,7 +101,7 @@ async function handleConfirmDelete(): Promise<void> {
 </script>
 
 <template>
-  <section class="min-h-screen bg-[#F4F8F1] px-6 py-6 text-[#0F3D2E]">
+  <section class="min-h-screen bg-[#F4F8F1] text-[#0F3D2E]">
     <div class="mx-auto max-w-6xl space-y-6">
       <!-- Page Header -->
       <div class="flex flex-wrap items-start justify-between gap-4">
@@ -331,14 +331,14 @@ async function handleConfirmDelete(): Promise<void> {
                     </span>
                   </td>
                   <td class="py-3 pl-4 text-xs">
-                    <button
+                    <!-- <button
                       type="button"
                       @click="goToDetail(item.id)"
                       class="font-medium text-[#174A3A] hover:text-[#0F3D2E]"
                     >
                       Detail
-                    </button>
-                    <span class="mx-2 text-[#DCE6DC]">|</span>
+                    </button> -->
+                    <!-- <span class="mx-2 text-[#DCE6DC]">|</span> -->
                     <button
                       type="button"
                       @click="goToEdit(item.id)"
@@ -377,6 +377,3 @@ async function handleConfirmDelete(): Promise<void> {
     />
   </section>
 </template>
-<!-- my next work:
- 1.edit pages: edit room type, add room type, detail room type
-  -->

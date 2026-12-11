@@ -1,0 +1,1 @@
+<!-- Manage rooms list page (KPIs+filter+table+alert) -->

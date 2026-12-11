@@ -1,0 +1,1 @@
+<!-- room details page (metadata+availability+history) -->

@@ -1,7 +1,7 @@
 <!-- src/components/room-types/DeleteConfirmModal.vue -->
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue';
-import type { RoomType } from '../../types/roomType';
+import type { RoomType } from '../../../types/roomType';
 
 const props = withDefaults(
   defineProps<{

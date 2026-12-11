@@ -2,8 +2,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { roomTypeService } from '../../services/roomTypeService';
-import type { RoomTypePayload, RoomTypeStatus } from '../../types/roomType';
+import { roomTypeService } from '../../../services/roomTypeService';
+import type { RoomTypePayload, RoomTypeStatus } from '../../../types/roomType';
 
 const route = useRoute();
 const router = useRouter();
@@ -127,7 +127,7 @@ function goBack(): void {
 </script>
 
 <template>
-  <section class="min-h-screen bg-[#F6F9F4] px-6 py-6 text-[#123524]">
+  <section class="min-h-screen bg-[#F6F9F4]text-[#123524]">
     <div class="mx-auto max-w-6xl space-y-6">
       <!-- Header + Back button -->
       <div class="flex flex-wrap items-start justify-between gap-4">

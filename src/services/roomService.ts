@@ -1,0 +1,1 @@
+// mock room+history+future stays+API swap point
