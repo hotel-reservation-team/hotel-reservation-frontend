@@ -17,6 +17,17 @@ interface LoginRequest {
   password: string;
 }
 
+interface LoginResponse {
+  token?: string;
+  access_token?: string;
+  user?: User;
+  data?: {
+    token?: string;
+    access_token?: string;
+    user?: User;
+  };
+}
+
 function readStoredUser(): User | null {
   const raw = localStorage.getItem("user");
   if (!raw || raw === "undefined") return null;
@@ -36,16 +47,25 @@ export const useAuthStore = defineStore("auth", () => {
   // Login
   async function login(req: LoginRequest) {
     const response = await api.post("/login", req);
-    const data =
-      typeof response.data === "string"
-        ? JSON.parse(response.data.trim())
-        : response.data;
+    let payload: LoginResponse;
 
-    if (!data?.token || !data?.user) {
+    try {
+      payload = (typeof response.data === "string"
+        ? JSON.parse(response.data.trim())
+        : response.data) as LoginResponse;
+    } catch {
       throw new Error("Invalid login response from server.");
     }
 
-    token.value = data.token;
+    // Laravel APIs commonly return either the payload directly or under `data`.
+    const data = payload?.data ?? payload;
+    const loginToken = data?.token ?? data?.access_token;
+
+    if (!loginToken || !data?.user) {
+      throw new Error("Invalid login response from server.");
+    }
+
+    token.value = loginToken;
     user.value = data.user;
 
     localStorage.setItem("token", token.value);

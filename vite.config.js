@@ -7,7 +7,8 @@ const API_TARGET = 'https://hotel-room-reservation-system-laravel.onrender.com'
 
 // https://vite.dev/config/
 export default defineConfig({
-  envDir: './src',
+  // `.env` is stored at the project root.
+  envDir: '.',
   plugins: [vue(),
     tailwindcss()
   ],
