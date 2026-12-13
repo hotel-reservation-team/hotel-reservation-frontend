@@ -18,6 +18,8 @@ import AdminAccount from "../views/admin/AdminAccount.vue";
 import RoomsView from "../views/admin/rooms/RoomsView.vue";
 import RoomFormView from "../views/admin/rooms/RoomFormView.vue";
 import RoomDetailView from "../views/admin/rooms/RoomDetailView.vue";
+import { useAuthStore } from "../stores/authStore";
+import Unauthorized from "../views/Unauthorized.vue";
 const routes=[
     {
         path:'/',
@@ -136,6 +138,11 @@ const routes=[
         meta:{requireAuth:true,role:'staff'}
 
     },
+    {
+        path: '/unauthorized',
+        name: 'Unauthorized',
+        component: Unauthorized
+    },
    
 
 ];
@@ -144,6 +151,22 @@ const router=createRouter({
     routes,
 })
 
+// Route Protection
+router.beforeEach((to) => {
+  const authStore = useAuthStore()
 
+  // 1. Check authentication
+  if (to.meta.requireAuth && (!authStore.isAuthenticated || !authStore.user)) {
+    return '/login'
+  }
+
+  // 2. Check user role
+  if ( to.meta.role && authStore.user?.role !== to.meta.role ) {
+    return '/unauthorized'
+  }
+
+  // 3. Allow navigation
+  return true
+})
 
 export default router;
