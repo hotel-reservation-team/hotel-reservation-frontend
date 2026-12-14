@@ -23,6 +23,7 @@ interface LoginResponse {
   data?: LoginResponse;
 }
 
+/* Duplicate declaration kept for reference:
 interface LoginResponse {
   token?: string;
   access_token?: string;
@@ -33,6 +34,7 @@ interface LoginResponse {
     user?: User;
   };
 }
+*/
 
 function readStoredUser(): User | null {
   const raw = localStorage.getItem("user");
@@ -72,6 +74,7 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     token.value = loginToken;
+    /* Duplicate login handling kept for reference:
     const response = await api.post<LoginResponse | string>("/login", req);
     const payload: LoginResponse =
       typeof response.data === "string"
@@ -86,6 +89,7 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     token.value = authToken;
+    */
     user.value = data.user;
 
     localStorage.setItem("token", token.value);

@@ -369,7 +369,7 @@ async function handleConfirmDelete(): Promise<void> {
                 <th class="px-4 py-3">Floor</th>
                 <th class="px-4 py-3">Capacity</th>
                 <th class="px-4 py-3">Room status</th>
-                <th class="py-3 pl-4 text-right">Actions</th>
+                <th class="px-1 py-3">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#EEF3EE]">
@@ -398,7 +398,7 @@ async function handleConfirmDelete(): Promise<void> {
                     {{ room.roomStatus }}
                   </span>
                 </td>
-                <td class="py-3.5 pl-4 text-right text-xs font-medium whitespace-nowrap">
+                <td class="px-1 py-3.5 text-xs font-medium whitespace-nowrap">
                   <button
                     type="button"
                     @click="goToDetail(room)"
@@ -415,11 +415,11 @@ async function handleConfirmDelete(): Promise<void> {
                     Edit
                   </button>
                   <template v-if="canDeleteRoom(room)">
-                    <span class="mx-1.5 text-[#9CA3AF]">·</span>
+                    <span class="mx-2 text-[#DCE6DC]">|</span>
                     <button
                       type="button"
                       @click="openDeleteModal(room)"
-                      class="text-[#374151] hover:text-[#B91C1C] hover:underline"
+                      class="text-[#DC2626] hover:text-[#B91C1C] hover:underline"
                     >
                       Delete
                     </button>

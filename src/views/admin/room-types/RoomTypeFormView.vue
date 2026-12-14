@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { ArrowLeft } from 'lucide-vue-next';
 import { roomTypeService } from '../../../services/roomTypeService';
 import type { RoomTypePayload, RoomTypeStatus } from '../../../types/roomType';
 
@@ -122,7 +123,11 @@ async function handleSubmit(): Promise<void> {
 }
 
 function goBack(): void {
-  router.push({ name: 'room-types' });
+  if (window.history.length > 1) {
+    router.back();
+  } else {
+    router.push('/admin/room-types');
+  }
 }
 </script>
 
@@ -150,9 +155,10 @@ function goBack(): void {
         <button
           type="button"
           @click="goBack"
-          class="rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2 text-xs font-medium text-[#123524] transition hover:bg-[#EDF3EA]"
+          class="inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#0F3D2E] transition hover:bg-[#F4F8F1]"
         >
-          Back to list
+          <ArrowLeft class="h-4 w-4" :stroke-width="2" />
+          <span>Back</span>
         </button>
       </div>
 
