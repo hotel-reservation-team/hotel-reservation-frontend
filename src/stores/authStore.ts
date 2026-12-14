@@ -16,6 +16,12 @@ interface LoginRequest {
   email: string;
   password: string;
 }
+interface LoginResponse {
+  token?: string;
+  access_token?: string;
+  user?: User;
+  data?: LoginResponse;
+}
 
 function readStoredUser(): User | null {
   const raw = localStorage.getItem("user");
@@ -35,17 +41,20 @@ export const useAuthStore = defineStore("auth", () => {
 
   // Login
   async function login(req: LoginRequest) {
-    const response = await api.post("/login", req);
-    const data =
+    const response = await api.post<LoginResponse | string>("/login", req);
+    const payload: LoginResponse =
       typeof response.data === "string"
-        ? JSON.parse(response.data.trim())
+        ? JSON.parse(response.data.trim()) as LoginResponse
         : response.data;
+    // Support both the existing top-level response and Laravel's { data: ... } envelope.
+    const data = payload?.data ?? payload;
+    const authToken = data?.token ?? data?.access_token;
 
-    if (!data?.token || !data?.user) {
+    if (!authToken || !data?.user) {
       throw new Error("Invalid login response from server.");
     }
 
-    token.value = data.token;
+    token.value = authToken;
     user.value = data.user;
 
     localStorage.setItem("token", token.value);
@@ -70,6 +79,14 @@ export const useAuthStore = defineStore("auth", () => {
       localStorage.removeItem('user')
     }
   }
+  // Clear local credentials when the API rejects an expired or invalid token.
+  // Unlike logout(), this does not send another request using that token.
+  function clearSession() {
+    token.value = '';
+    user.value = null;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  }
   function syncUser(updatedUser: User) {
     user.value = updatedUser;
     localStorage.setItem('user', JSON.stringify(updatedUser));
@@ -80,6 +97,7 @@ export const useAuthStore = defineStore("auth", () => {
     isAuthenticated,
     login,
     logout,
+    clearSession,
     syncUser,
   }
 })
