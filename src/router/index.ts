@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { useAuthStore } from "../stores/authStore";
 import Login from "../views/auth/Login.vue";
 import ResetPassword from "../views/auth/ResetPassword.vue";
 import ForgetPassword from "../views/auth/ForgetPassword.vue";
