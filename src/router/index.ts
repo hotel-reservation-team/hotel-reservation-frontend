@@ -15,6 +15,8 @@ import AdminReport from "../views/admin/AdminReport.vue";
 import AdminSetting from "../views/admin/Setting/AdminSetting.vue";
 import AdminNotification from "../views/admin/AdminNotification.vue";
 import AdminAccount from "../views/admin/AdminAccount.vue";
+import AdminProfileView from "../views/admin/AdminProfileView.vue";
+import { useAuthStore } from "../stores/authStore";
 import RoomsView from "../views/admin/rooms/RoomsView.vue";
 import RoomFormView from "../views/admin/rooms/RoomFormView.vue";
 import RoomDetailView from "../views/admin/rooms/RoomDetailView.vue";
@@ -129,6 +131,10 @@ const routes=[
                 path:'account',
                 component:AdminAccount
             },
+            {
+                path:'profile',
+                component:AdminProfileView
+            },
 
         ]
     },
@@ -151,9 +157,29 @@ const router=createRouter({
     routes,
 })
 
+<<<<<<< HEAD
+router.beforeEach((to) => {
+    if (!to.meta.requireAuth) return true;
+
+    const authStore = useAuthStore();
+    if (!authStore.isAuthenticated || !authStore.user) {
+        return { path: '/login', query: { redirect: to.fullPath } };
+    }
+
+    const requiredRole = to.meta.role;
+    if (typeof requiredRole === 'string' && authStore.user.role.toLowerCase() !== requiredRole.toLowerCase()) {
+        return authStore.user.role.toLowerCase() === 'admin'
+            ? '/admin/dashboard'
+            : '/staff/staffdashboard';
+    }
+
+    return true;
+});
+=======
 // Route Protection
 router.beforeEach((to) => {
   const authStore = useAuthStore()
+>>>>>>> origin/feature/room-management
 
   // 1. Check authentication
   if (to.meta.requireAuth && (!authStore.isAuthenticated || !authStore.user)) {

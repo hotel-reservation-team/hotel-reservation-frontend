@@ -6,12 +6,32 @@ interface User {
   id: number;
   name: string;
   email: string;
+  phone?: string | null;
   role: string;
   is_active?: boolean;
+  username?: string;
+  avatar_url?: string | null;
 }
 interface LoginRequest {
   email: string;
   password: string;
+}
+interface LoginResponse {
+  token?: string;
+  access_token?: string;
+  user?: User;
+  data?: LoginResponse;
+}
+
+interface LoginResponse {
+  token?: string;
+  access_token?: string;
+  user?: User;
+  data?: {
+    token?: string;
+    access_token?: string;
+    user?: User;
+  };
 }
 
 function readStoredUser(): User | null {
@@ -33,16 +53,39 @@ export const useAuthStore = defineStore("auth", () => {
   // Login
   async function login(req: LoginRequest) {
     const response = await api.post("/login", req);
-    const data =
-      typeof response.data === "string"
-        ? JSON.parse(response.data.trim())
-        : response.data;
+    let payload: LoginResponse;
 
-    if (!data?.token || !data?.user) {
+    try {
+      payload = (typeof response.data === "string"
+        ? JSON.parse(response.data.trim())
+        : response.data) as LoginResponse;
+    } catch {
       throw new Error("Invalid login response from server.");
     }
 
-    token.value = data.token;
+    // Laravel APIs commonly return either the payload directly or under `data`.
+    const data = payload?.data ?? payload;
+    const loginToken = data?.token ?? data?.access_token;
+
+    if (!loginToken || !data?.user) {
+      throw new Error("Invalid login response from server.");
+    }
+
+    token.value = loginToken;
+    const response = await api.post<LoginResponse | string>("/login", req);
+    const payload: LoginResponse =
+      typeof response.data === "string"
+        ? JSON.parse(response.data.trim()) as LoginResponse
+        : response.data;
+    // Support both the existing top-level response and Laravel's { data: ... } envelope.
+    const data = payload?.data ?? payload;
+    const authToken = data?.token ?? data?.access_token;
+
+    if (!authToken || !data?.user) {
+      throw new Error("Invalid login response from server.");
+    }
+
+    token.value = authToken;
     user.value = data.user;
 
     localStorage.setItem("token", token.value);
@@ -67,11 +110,25 @@ export const useAuthStore = defineStore("auth", () => {
       localStorage.removeItem('user')
     }
   }
+  // Clear local credentials when the API rejects an expired or invalid token.
+  // Unlike logout(), this does not send another request using that token.
+  function clearSession() {
+    token.value = '';
+    user.value = null;
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  }
+  function syncUser(updatedUser: User) {
+    user.value = updatedUser;
+    localStorage.setItem('user', JSON.stringify(updatedUser));
+  }
    return {
     token,
     user,
     isAuthenticated,
     login,
-    logout
+    logout,
+    clearSession,
+    syncUser,
   }
 })
