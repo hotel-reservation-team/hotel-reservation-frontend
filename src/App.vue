@@ -1,4 +1,11 @@
+<script setup lang="ts">
+// import RoomTypesView from './views/room-types/RoomTypesView.vue';
+
+</script>
 
 <template>
-  <RouterView />
+
+  <router-view />
+  <!-- <RoomTypesView/> -->
+
 </template>
