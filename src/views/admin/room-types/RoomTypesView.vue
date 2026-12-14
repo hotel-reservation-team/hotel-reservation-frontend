@@ -63,9 +63,9 @@ function goToCreate(): void {
   router.push({ name: 'room-type-create' });
 }
 
-// function goToDetail(id: string | number): void {
-//   router.push({ name: 'room-type-detail', params: { id: String(id) } });
-// }
+function goToDetail(id: string | number): void {
+  router.push({ name: 'room-type-detail', params: { id: String(id) } });
+}
 
 function goToEdit(id: string | number): void {
   router.push({ name: 'room-type-edit', params: { id: String(id) } });
@@ -331,14 +331,14 @@ async function handleConfirmDelete(): Promise<void> {
                     </span>
                   </td>
                   <td class="py-3 pl-4 text-xs">
-                    <!-- <button
+                    <button
                       type="button"
                       @click="goToDetail(item.id)"
                       class="font-medium text-[#174A3A] hover:text-[#0F3D2E]"
                     >
                       Detail
-                    </button> -->
-                    <!-- <span class="mx-2 text-[#DCE6DC]">|</span> -->
+                    </button>
+                    <span class="mx-2 text-[#DCE6DC]">|</span>
                     <button
                       type="button"
                       @click="goToEdit(item.id)"
@@ -351,7 +351,7 @@ async function handleConfirmDelete(): Promise<void> {
                       <button
                         type="button"
                         @click="openDeleteModal(item)"
-                        class="font-medium text-[#DC2626] hover:text-[#991B1B]"
+                        class="font-medium text-[#DC2626] hover:text-[#991B1B] hover:underline"
                       >
                         Delete
                       </button>
