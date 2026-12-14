@@ -16,7 +16,6 @@ import AdminSetting from "../views/admin/Setting/AdminSetting.vue";
 import AdminNotification from "../views/admin/AdminNotification.vue";
 import AdminAccount from "../views/admin/AdminAccount.vue";
 import AdminProfileView from "../views/admin/AdminProfileView.vue";
-import { useAuthStore } from "../stores/authStore";
 import RoomsView from "../views/admin/rooms/RoomsView.vue";
 import RoomFormView from "../views/admin/rooms/RoomFormView.vue";
 import RoomDetailView from "../views/admin/rooms/RoomDetailView.vue";
