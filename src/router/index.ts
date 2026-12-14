@@ -157,7 +157,6 @@ const router=createRouter({
     routes,
 })
 
-<<<<<<< HEAD
 router.beforeEach((to) => {
     if (!to.meta.requireAuth) return true;
 
@@ -175,11 +174,9 @@ router.beforeEach((to) => {
 
     return true;
 });
-=======
 // Route Protection
 router.beforeEach((to) => {
   const authStore = useAuthStore()
->>>>>>> origin/feature/room-management
 
   // 1. Check authentication
   if (to.meta.requireAuth && (!authStore.isAuthenticated || !authStore.user)) {
