@@ -32,28 +32,26 @@ import RevenueChart from '../../components/admin/RevenueChart.vue';
 import RoomOccupancy from '../../components/admin/RoomOccupancy.vue';
 import StatCard from '../../components/admin/StatCard.vue';
 import type { DashboardData } from '../../types/dashboard';
-import { BedDouble, CircleAlert, DoorOpen, LogIn, RefreshCw } from 'lucide-vue-next';
+import {
+  BedDouble, CalendarCheck2, CalendarDays, CircleAlert, CircleDollarSign,
+  DoorOpen, LogIn, LogOut, RefreshCw,
+} from 'lucide-vue-next';
 
 const authStore = useAuthStore();
 const dashboard = useAdminDashboardStore();
 
 const cards = computed(() => {
   const stats: DashboardData | null = dashboard.data;
-  if (!stats) return [];
-
-  const result = [
-    { title: 'Total Rooms', value: stats.total_rooms, description: 'Rooms across the property', icon: BedDouble },
-    { title: 'Available Rooms', value: stats.available_rooms, description: 'Ready to be reserved', icon: DoorOpen },
-    { title: 'Active Bookings', value: stats.total_bookings, description: 'Bookings recorded', icon: BedDouble },
-    {
-      title: 'Occupied Rooms',
-      value: stats.total_rooms - stats.available_rooms,
-      description: 'Rooms currently unavailable',
-      icon: LogIn,
-    },
+  return [
+    { title: 'Total Rooms', value: stats?.total_rooms, description: 'Rooms across the property', icon: BedDouble },
+    { title: 'Available Rooms', value: stats?.available_rooms, description: 'Ready to be reserved', icon: DoorOpen },
+    { title: 'Active Bookings', value: stats?.total_bookings, description: 'Bookings recorded', icon: BedDouble },
+    { title: 'Occupied Rooms', value: undefined, description: 'Currently in use', icon: LogIn },
+    { title: "Today's Check-ins", value: undefined, description: 'Arrivals scheduled today', icon: CalendarDays },
+    { title: "Today's Check-outs", value: undefined, description: 'Departures scheduled today', icon: LogOut },
+    { title: 'Total Revenue', value: undefined, description: 'Revenue recorded to date', icon: CircleDollarSign, format: 'currency' as const },
+    { title: "Today's Room Revenue", value: undefined, description: 'Room revenue for today', icon: CalendarCheck2, format: 'currency' as const },
   ];
-
-  return result.filter((card) => Number.isFinite(card.value));
 });
 
 function loadDashboard() {
