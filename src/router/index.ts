@@ -157,6 +157,17 @@ const routes=[
 const router=createRouter({
     history:createWebHistory(),
     routes,
+    scrollBehavior(_to, _from, savedPosition) {
+    // When using browser Back/Forward button
+    if (savedPosition) {
+      return savedPosition;
+    }
+
+    // When navigating to a new page
+    return {
+      top: 0,
+    };
+  },
 })
 
 router.beforeEach((to) => {
