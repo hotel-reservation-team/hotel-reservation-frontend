@@ -21,6 +21,9 @@ import AdminProfileView from "../views/admin/AdminProfileView.vue";
 import RoomsView from "../views/admin/rooms/RoomsView.vue";
 import RoomFormView from "../views/admin/rooms/RoomFormView.vue";
 import RoomDetailView from "../views/admin/rooms/RoomDetailView.vue";
+import CreateReservation from "../components/reservation/CreateReservation.vue";
+import ReservationDetail from "../components/reservation/ReservationDetail.vue";
+import EditReservation from "../components/reservation/EditReservation.vue";
 const routes=[
     {
         path:'/',
@@ -120,6 +123,19 @@ const routes=[
                 path:'reservation',
                 component:AdminReservation
             },
+            {
+                path:'reservation/create',
+                name:'reservation-create',
+                component:CreateReservation
+            },
+            {
+                path:'reservation/:id',
+                component:ReservationDetail
+            },
+            {
+                path:'reservation/:id/edit',
+                component:EditReservation
+            },
           
             {
                 path:'report',
@@ -157,6 +173,17 @@ const routes=[
 const router=createRouter({
     history:createWebHistory(),
     routes,
+    scrollBehavior(_to, _from, savedPosition) {
+    // When using browser Back/Forward button
+    if (savedPosition) {
+      return savedPosition;
+    }
+
+    // When navigating to a new page
+    return {
+      top: 0,
+    };
+  },
 })
 
 router.beforeEach((to) => {

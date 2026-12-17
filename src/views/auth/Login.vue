@@ -5,13 +5,10 @@
     <div class="w-full max-w-md bg-white p-5 sm:p-8 md:p-10 rounded-2xl shadow-sm border border-gray-100">
 
       <!-- Logo -->
-      <div class="flex justify-center mb-4">
-        <div class="flex h-[76px] w-[220px] items-center justify-center rounded-xl bg-[#103F31] px-4">
-          <img
-            :src="logoUrl"
-            alt="Serey Hotel Reservation"
-            class="h-full w-full object-contain"
-          />
+      <div class="flex justify-center mb-3">
+        <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#F4F8F1]
+                    flex items-center justify-center border border-[#DCE6DC]">
+          <UserRound :size="40" :strokeWidth="1.5" class="text-[#174A3A]" />
         </div>
       </div>
 
@@ -178,13 +175,12 @@ import {
   Mail,
   AlertCircle,
   CircleAlert,
-  CheckCircle
+  CheckCircle,
+  UserRound
 } from 'lucide-vue-next'
 import axios from 'axios'
 import { useAuthStore } from '../../stores/authStore'
 import router from '../../router'
-
-const logoUrl = new URL('../../assets/serey-logo-horizontal.svg', import.meta.url).href
 
 // Form state
 const email = ref('')
