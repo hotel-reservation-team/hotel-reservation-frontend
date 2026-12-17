@@ -1,6 +1,7 @@
 <!-- src/components/room-types/DeleteConfirmModal.vue -->
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue';
+import { TriangleAlert, X } from 'lucide-vue-next';
 import type { RoomType } from '../../../types/roomType';
 
 const props = withDefaults(
@@ -53,23 +54,9 @@ onUnmounted(() => {
         <div class="flex items-start justify-between gap-4">
           <div class="flex items-start gap-3.5">
             <div
-              class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
+              class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#DCE6DC] bg-[#FFFBEB] text-[#D97706]"
             >
-              <!-- Warning Triangle Icon -->
-              <svg
-                class="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
+              <TriangleAlert class="h-5 w-5" aria-hidden="true" />
             </div>
 
             <div>
@@ -90,20 +77,9 @@ onUnmounted(() => {
             :disabled="submitting"
             aria-label="Close modal"
             @click="emit('cancel')"
-            class="rounded-md p-1 text-[#6B7280] transition hover:bg-[#F4F8F1] hover:text-[#0F3D2E] disabled:opacity-50"
+            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#6B7280] transition hover:bg-[#F4F8F1] hover:text-[#0F3D2E] focus-visible:outline-2 focus-visible:outline-[#174A3A] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <svg
-              class="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            <X class="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -120,7 +96,7 @@ onUnmounted(() => {
         </p>
 
         <!-- Summary Box -->
-        <div class="mt-4 rounded-xl border border-[#DCE6DC] bg-[#F6F9F4] px-4 py-3.5 text-sm">
+        <div class="mt-4 rounded-xl border border-[#DCE6DC] bg-[#F4F8F1] px-4 py-3.5 text-sm">
           <div class="flex items-center justify-between gap-4">
             <span class="text-[#6B7280]">Room type</span>
             <span class="font-semibold text-[#0F3D2E]">
@@ -141,7 +117,7 @@ onUnmounted(() => {
             type="button"
             :disabled="submitting"
             @click="emit('cancel')"
-            class="rounded-lg border border-[#D1D5DB] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F3D2E] transition hover:bg-[#F4F8F1] disabled:opacity-50"
+            class="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#D1D5DB] bg-white px-4 py-2.5 text-sm font-semibold text-[#174A3A] transition hover:bg-[#F4F8F1] focus-visible:outline-2 focus-visible:outline-[#174A3A] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Keep room type
           </button>
@@ -150,7 +126,7 @@ onUnmounted(() => {
             type="button"
             :disabled="!canDelete || submitting"
             @click="emit('confirm')"
-            class="rounded-lg bg-[#991B1B] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#7F1D1D] disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#991B1B] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#991B1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#991B1B] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {{ submitting ? 'Deleting...' : 'Delete room type' }}
           </button>

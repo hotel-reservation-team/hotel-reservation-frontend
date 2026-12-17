@@ -1,5 +1,4 @@
-// src/types/roomType.ts
-export type RoomTypeStatus = 'Active' | 'Draft';
+﻿export type RoomTypeStatus = 'Active' | 'Draft';
 
 export interface RoomType {
   id: string;
@@ -9,6 +8,7 @@ export interface RoomType {
   facilities: string[];
   capacity: number;
   roomsCount: number;
+  rooms?: unknown[];
   reservationsCount: number;
   baseRate: number;
   status: RoomTypeStatus;
@@ -24,4 +24,17 @@ export interface RoomTypePayload {
   baseRate: number;
   status: RoomTypeStatus;
   imageUrl: string;
+  imageFile?: File;
+  /** Set true only when the existing image should be removed. */
+  removeImage?: boolean;
 }
+
+export interface RoomTypePage {
+  data: RoomType[];
+  current_page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
+}
+
+
