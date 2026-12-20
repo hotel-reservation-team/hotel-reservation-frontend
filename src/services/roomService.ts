@@ -1,9 +1,19 @@
 // mock room+history+future stays+API swap point
 // src/services/roomService.ts
-import type { Room, RoomOptionType, RoomPayload } from '../types/room';
+import axios from 'axios';
+import type {
+  ApiHousekeepingStatus,
+  ApiRoomStatus,
+  HousekeepingStatus,
+  Room,
+  RoomApiPayload,
+  RoomOptionType,
+  RoomPayload,
+  RoomStatus,
+} from '../types/room';
 import api from './api'; // Keep ready for when backend endpoints are live
 
-const USE_MOCK = true; // Set to false when connecting real backend APIs
+const USE_MOCK = true; // getAll/remove retain mock behavior; room reads, create, and update use the API.
 
 export const ROOM_TYPE_OPTIONS: RoomOptionType[] = [
   { id: 'rt-1', name: 'Deluxe King', code: 'DLK', defaultCapacity: 2 },
@@ -104,7 +114,7 @@ let mockRooms: Room[] = [
     floor: 2,
     capacity: 2,
     roomStatus: 'Available',
-    housekeepingStatus: 'Cleaning needed',
+    housekeepingStatus: 'Dirty',
     description: 'Vacant king room awaiting housekeeping before assignment.',
     guestInHouse: 'None',
     futureAssignedStays: 0,
@@ -129,7 +139,7 @@ let mockRooms: Room[] = [
     floor: 3,
     capacity: 4,
     roomStatus: 'Maintenance',
-    housekeepingStatus: 'Deep clean',
+    housekeepingStatus: 'Cleaning',
     description: 'Suite undergoing AC servicing and deep cleaning.',
     guestInHouse: 'None',
     futureAssignedStays: 0,
@@ -173,97 +183,232 @@ let mockRooms: Room[] = [
 const wait = (ms = 250): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
+type ApiRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): ApiRecord {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as ApiRecord)
+    : {};
+}
+
+function firstValue(...values: unknown[]): unknown {
+  return values.find((value) => value !== undefined && value !== null);
+}
+
+function textValue(value: unknown, fallback = ''): string {
+  return typeof value === 'string' || typeof value === 'number'
+    ? String(value)
+    : fallback;
+}
+
+function numberValue(value: unknown, fallback = 0): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+const ROOM_STATUS_FROM_API: Record<ApiRoomStatus, RoomStatus> = {
+  available: 'Available',
+  occupied: 'Occupied',
+  maintenance: 'Maintenance',
+};
+const HOUSEKEEPING_STATUS_FROM_API: Record<ApiHousekeepingStatus, HousekeepingStatus> = {
+  ready: 'Ready',
+  dirty: 'Dirty',
+  cleaning: 'Cleaning',
+};
+const ROOM_STATUS_TO_API: Record<RoomStatus, ApiRoomStatus> = {
+  Available: 'available',
+  Occupied: 'occupied',
+  Maintenance: 'maintenance',
+};
+const HOUSEKEEPING_STATUS_TO_API: Record<HousekeepingStatus, ApiHousekeepingStatus> = {
+  Ready: 'ready',
+  Dirty: 'dirty',
+  Cleaning: 'cleaning',
+};
+
+function normalizeRoom(value: unknown): Room {
+  const item = asRecord(value);
+  const roomType = asRecord(firstValue(item.room_type, item.roomType));
+  const rawStatus = textValue(
+    firstValue(item.status, item.room_status, item.roomStatus)
+  ).trim().toLowerCase();
+  const rawHousekeeping = textValue(
+    firstValue(item.housekeeping_status, item.housekeepingStatus)
+  ).trim().toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(ROOM_STATUS_FROM_API, rawStatus)) {
+    throw new Error('The room response contained an unsupported status value.');
+  }
+  if (!Object.prototype.hasOwnProperty.call(HOUSEKEEPING_STATUS_FROM_API, rawHousekeeping)) {
+    throw new Error('The room response contained an unsupported housekeeping status value.');
+  }
+  const roomStatus = ROOM_STATUS_FROM_API[rawStatus as ApiRoomStatus];
+  const housekeepingStatus =
+    HOUSEKEEPING_STATUS_FROM_API[rawHousekeeping as ApiHousekeepingStatus];
+  const roomNumber = textValue(
+    firstValue(item.room_number, item.roomNumber, item.number),
+    'Unknown'
+  );
+  const id = textValue(firstValue(item.id, item.room_id), roomNumber);
+
+  return {
+    id,
+    roomNumber,
+    roomTypeId: textValue(firstValue(item.room_type_id, item.roomTypeId, roomType.id)),
+    roomTypeName: textValue(
+      firstValue(item.room_type_name, item.roomTypeName, roomType.name, item.room_type),
+      'Unassigned'
+    ),
+    roomTypeCode: textValue(
+      firstValue(item.room_type_code, item.roomTypeCode, roomType.code)
+    ),
+    floor: numberValue(firstValue(item.floor, item.floor_number)),
+    capacity: numberValue(
+      firstValue(item.capacity, item.guest_capacity, roomType.capacity)
+    ),
+    roomStatus,
+    housekeepingStatus,
+    description: textValue(item.description),
+    guestInHouse: textValue(
+      firstValue(item.guest_in_house, item.guestInHouse),
+      'None'
+    ),
+    futureAssignedStays: numberValue(
+      firstValue(item.future_assigned_stays, item.futureAssignedStays)
+    ),
+    maintenanceHold: textValue(
+      firstValue(item.maintenance_hold, item.maintenanceHold),
+      'None'
+    ),
+    needsCleaningAlert: housekeepingStatus !== 'Ready' && roomStatus === 'Available',
+    history: [],
+  };
+}
+
+function toApiRoomPayload(payload: RoomPayload): RoomApiPayload {
+  const roomTypeId = Number(payload.roomTypeId);
+  if (!Number.isSafeInteger(roomTypeId) || roomTypeId <= 0) {
+    throw new Error('The selected room type must have a valid numeric ID.');
+  }
+  return {
+    room_type_id: roomTypeId,
+    room_number: payload.roomNumber,
+    floor: payload.floor,
+    status: ROOM_STATUS_TO_API[payload.roomStatus],
+    housekeeping_status: HOUSEKEEPING_STATUS_TO_API[payload.housekeepingStatus],
+    description: payload.description,
+  };
+}
+
+function normalizeRoomResponse(value: unknown): Room | null {
+  const envelope = asRecord(value);
+  const resource = asRecord(envelope.data);
+  const item = Object.keys(resource).length ? resource : envelope;
+  const hasRoomRecord = ['id', 'room_id', 'room_number', 'roomNumber'].some(
+    (key) => item[key] !== undefined && item[key] !== null
+  );
+  return hasRoomRecord ? normalizeRoom(item) : null;
+}
+
+function roomRecords(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  const envelope = asRecord(value);
+  const payload = envelope.data;
+  if (Array.isArray(payload)) return payload;
+  const page = asRecord(payload);
+  if (Array.isArray(page.data)) return page.data;
+  if (Array.isArray(envelope.rooms)) return envelope.rooms;
+  if (Array.isArray(page.rooms)) return page.rooms;
+  throw new Error('The rooms response did not contain a room collection.');
+}
+
+function roomRequestError(error: unknown): Error {
+  if (!axios.isAxiosError<unknown>(error)) {
+    return error instanceof Error ? error : new Error('Failed to load rooms.');
+  }
+
+  const status = error.response?.status;
+  const messages: Record<number, string> = {
+    401: 'Your session has expired. Please sign in again.',
+    403: 'You do not have permission to manage rooms.',
+    404: 'The rooms endpoint was not found.',
+    422: 'Please check the room information and try again.',
+    500: 'The server could not complete the room request. Please try again later.',
+  };
+  const body = asRecord(error.response?.data);
+  const serverMessage = textValue(body.message).trim();
+  const validationDetails = Object.entries(asRecord(body.errors))
+    .flatMap(([field, messages]) =>
+      (Array.isArray(messages) ? messages : [messages])
+        .map((message) => textValue(message).trim())
+        .filter(Boolean)
+        .map((message) => field + ': ' + message)
+    )
+    .join(' ');
+  const message =
+    (status === undefined
+      ? 'Unable to connect to the room service. Please try again.'
+      : messages[status] || 'Room request failed (' + status + ').') +
+    (serverMessage ? ' ' + serverMessage : '') +
+    (validationDetails ? ' ' + validationDetails : '');
+  return new Error(message);
+}
+
+async function fetchRoomsFromApi(): Promise<Room[]> {
+  try {
+    const response = await api.get<unknown>('/admin/rooms');
+    return roomRecords(response.data).map(normalizeRoom);
+  } catch (error) {
+    throw roomRequestError(error);
+  }
+}
+
 export const roomService = {
+  async getRooms(): Promise<Room[]> {
+    return fetchRoomsFromApi();
+  },
+
   async getAll(): Promise<Room[]> {
     if (!USE_MOCK) {
-      const { data } = await api.get<Room[]>('/rooms');
-      return data;
+      return fetchRoomsFromApi();
     }
     await wait();
     return [...mockRooms];
   },
 
   async getById(id: string): Promise<Room | null> {
-    if (!USE_MOCK) {
-      const { data } = await api.get<Room>(`/rooms/${id}`);
-      return data;
+    try {
+      const response = await api.get<unknown>(
+        '/admin/rooms/' + encodeURIComponent(id)
+      );
+      return normalizeRoomResponse(response.data);
+    } catch (error) {
+      throw roomRequestError(error);
     }
-    await wait();
-    return mockRooms.find((r) => r.id === id || r.roomNumber === id) ?? null;
   },
 
-  async create(payload: RoomPayload): Promise<Room> {
-    if (!USE_MOCK) {
-      const { data } = await api.post<Room>('/rooms', payload);
-      return data;
+  async create(payload: RoomPayload): Promise<Room | null> {
+    try {
+      const response = await api.post<unknown>(
+        '/admin/rooms',
+        toApiRoomPayload(payload)
+      );
+      return normalizeRoomResponse(response.data);
+    } catch (error) {
+      throw roomRequestError(error);
     }
-    await wait();
-    const created: Room = {
-      id: `rm-${Date.now()}`,
-      ...payload,
-      guestInHouse: payload.roomStatus === 'Occupied' ? 'Assigned Guest' : 'None',
-      futureAssignedStays: 0,
-      maintenanceHold:
-        payload.roomStatus === 'Maintenance' ? 'Initial maintenance check' : 'None',
-      needsCleaningAlert:
-        payload.roomStatus === 'Available' &&
-        payload.housekeepingStatus !== 'Ready',
-      history: [
-        {
-          id: `h-${Date.now()}`,
-          title: 'Room added to property inventory',
-          timestamp: 'Just now',
-          badgeText: payload.housekeepingStatus,
-          eventType: 'check',
-        },
-      ],
-    };
-    mockRooms = [created, ...mockRooms];
-    return created;
   },
 
-  async update(id: string, payload: RoomPayload): Promise<Room> {
-    if (!USE_MOCK) {
-      const { data } = await api.put<Room>(`/rooms/${id}`, payload);
-      return data;
+  async update(id: string, payload: RoomPayload): Promise<Room | null> {
+    try {
+      const response = await api.put<unknown>(
+        '/admin/rooms/' + encodeURIComponent(id),
+        toApiRoomPayload(payload)
+      );
+      return normalizeRoomResponse(response.data);
+    } catch (error) {
+      throw roomRequestError(error);
     }
-    await wait();
-    const index = mockRooms.findIndex((r) => r.id === id);
-    if (index === -1) {
-      throw new Error('Room not found.');
-    }
-    const existing = mockRooms[index];
-    const updated: Room = {
-      ...existing,
-      ...payload,
-      guestInHouse:
-        payload.roomStatus === 'Occupied'
-          ? existing.guestInHouse === 'None'
-            ? 'Assigned Guest'
-            : existing.guestInHouse
-          : 'None',
-      maintenanceHold:
-        payload.roomStatus === 'Maintenance'
-          ? existing.maintenanceHold === 'None'
-            ? 'Maintenance hold active'
-            : existing.maintenanceHold
-          : 'None',
-      needsCleaningAlert:
-        payload.roomStatus === 'Available' &&
-        payload.housekeepingStatus !== 'Ready',
-      history: [
-        {
-          id: `h-${Date.now()}`,
-          title: 'Room record updated',
-          timestamp: 'Just now',
-          badgeText: payload.housekeepingStatus,
-          eventType: 'check',
-        },
-        ...existing.history,
-      ],
-    };
-    mockRooms[index] = updated;
-    return updated;
   },
 
   async remove(id: string): Promise<void> {

@@ -22,6 +22,7 @@ const router = useRouter();
 
 const rooms = ref<Room[]>([]);
 const loading = ref<boolean>(false);
+const successMessage = ref<string | null>(null);
 const deleting = ref<boolean>(false);
 const error = ref<string | null>(null);
 
@@ -37,7 +38,7 @@ async function fetchRooms(): Promise<void> {
   loading.value = true;
   error.value = null;
   try {
-    rooms.value = await roomService.getAll();
+    rooms.value = await roomService.getRooms();
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to load rooms.';
   } finally {
@@ -46,7 +47,11 @@ async function fetchRooms(): Promise<void> {
 }
 
 onMounted(() => {
-  fetchRooms();
+  if (router.currentRoute.value.query.created === '1') {
+    successMessage.value = 'Room created successfully.';
+    void router.replace({ name: 'rooms' });
+  }
+  void fetchRooms();
 });
 
 const totalRoomsCount = computed<number>(() => rooms.value.length);
@@ -188,6 +193,14 @@ async function handleConfirmDelete(): Promise<void> {
         </button>
       </div>
 
+      <div
+        v-if="successMessage"
+        class="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm text-[#166534]"
+        role="status"
+      >
+        {{ successMessage }}
+      </div>
+
       <!-- Error Banner -->
       <div
         v-if="error"
@@ -247,7 +260,7 @@ async function handleConfirmDelete(): Promise<void> {
           </div>
           <p class="mt-3 text-3xl font-bold text-[#0F3D2E]">{{ offlineRooms.length }}</p>
           <p class="mt-1.5 text-xs text-[#6B7280]">
-            {{ offlineRooms.length }} maintenance · 1 deep clean
+            {{ offlineRooms.length }} maintenance · housekeeping tracked separately
           </p>
         </div>
       </div>
@@ -266,7 +279,7 @@ async function handleConfirmDelete(): Promise<void> {
 
       <!-- Empty State -->
       <div
-        v-else-if="rooms.length === 0"
+        v-else-if="!error && rooms.length === 0"
         class="rounded-xl border border-[#DCE6DC] bg-white p-10 text-center"
       >
         <h2 class="text-base font-semibold text-[#0F3D2E]">No rooms in inventory</h2>

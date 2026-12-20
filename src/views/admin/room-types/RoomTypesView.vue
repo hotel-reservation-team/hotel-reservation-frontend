@@ -234,8 +234,8 @@ function clearFilters(): void {
         <button
           
           type="button"
+          v-if="hasFilters"
           @click="clearFilters"
-                :disabled="!hasFilters"
           class="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#D1D5DB] bg-white px-4 py-2 text-sm font-semibold text-[#174A3A] transition hover:bg-[#F4F8F1] focus-visible:outline-2 focus-visible:outline-[#174A3A]"
         >
           <X class="h-4 w-4" aria-hidden="true" />Clear filters
@@ -387,8 +387,8 @@ function clearFilters(): void {
               <button
                 
                 type="button"
-                @click="clearFilters"
-                :disabled="!hasFilters"
+                v-if="hasFilters"
+          @click="clearFilters"
                 class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-[#174A3A] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-[#174A3A] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <X class="h-3.5 w-3.5" aria-hidden="true" />Clear Filters

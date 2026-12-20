@@ -6,14 +6,15 @@ import { ArrowLeft, ChevronDown } from 'lucide-vue-next';
 import {
   CAPACITY_OPTIONS,
   FLOOR_OPTIONS,
-  ROOM_TYPE_OPTIONS,
   roomService,
 } from '../../../services/roomService';
+import { roomTypeService } from '../../../services/roomTypeService';
 import type {
   HousekeepingStatus,
   RoomPayload,
   RoomStatus,
 } from '../../../types/room';
+import type { RoomType } from '../../../types/roomType';
 
 const props = defineProps<{
   id?: string;
@@ -24,6 +25,16 @@ const router = useRouter();
 const isEditMode = computed<boolean>(() => Boolean(props.id));
 const loadingInitial = ref<boolean>(false);
 const submitting = ref<boolean>(false);
+const loadingRoomTypes = ref<boolean>(false);
+const roomTypes = ref<RoomType[]>([]);
+const roomTypeOptions = computed(() =>
+  roomTypes.value.map((type) => ({
+    id: type.id,
+    name: type.name,
+    code: type.code,
+    defaultCapacity: type.capacity,
+  }))
+);
 const error = ref<string | null>(null);
 
 const form = ref<{
@@ -36,13 +47,32 @@ const form = ref<{
   description: string;
 }>({
   roomNumber: '',
-  roomTypeId: ROOM_TYPE_OPTIONS[0].id,
+  roomTypeId: '',
   floor: 2,
-  capacity: ROOM_TYPE_OPTIONS[0].defaultCapacity,
+  capacity: CAPACITY_OPTIONS[0],
   roomStatus: 'Available',
   housekeepingStatus: 'Ready',
   description: '',
 });
+
+async function loadRoomTypes(): Promise<void> {
+  loadingRoomTypes.value = true;
+  try {
+    roomTypes.value = await roomTypeService.getAll({ status: 'active' });
+    if (!roomTypes.value.length) {
+      error.value = 'Create an active room type before adding a room.';
+      return;
+    }
+    if (!roomTypes.value.some((type) => type.id === form.value.roomTypeId)) {
+      form.value.roomTypeId = roomTypes.value[0].id;
+      form.value.capacity = roomTypes.value[0].capacity;
+    }
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : 'Failed to load room types.';
+  } finally {
+    loadingRoomTypes.value = false;
+  }
+}
 
 async function loadExistingRoom(): Promise<void> {
   if (!props.id) return;
@@ -70,11 +100,14 @@ async function loadExistingRoom(): Promise<void> {
   }
 }
 
-onMounted(loadExistingRoom);
+onMounted(async () => {
+  await loadRoomTypes();
+  await loadExistingRoom();
+});
 watch(() => props.id, loadExistingRoom);
 
 function handleRoomTypeChange(newTypeId: string): void {
-  const matched = ROOM_TYPE_OPTIONS.find((t) => t.id === newTypeId);
+  const matched = roomTypeOptions.value.find((t) => t.id === newTypeId);
   if (matched && !isEditMode.value) {
     form.value.capacity = matched.defaultCapacity;
   }
@@ -86,12 +119,14 @@ async function handleSubmit(): Promise<void> {
     return;
   }
 
+  const selectedType = roomTypeOptions.value.find((type) => type.id === form.value.roomTypeId);
+  if (!selectedType) {
+    error.value = 'Select an active room type before adding a room.';
+    return;
+  }
+
   submitting.value = true;
   error.value = null;
-
-  const selectedType =
-    ROOM_TYPE_OPTIONS.find((t) => t.id === form.value.roomTypeId) ??
-    ROOM_TYPE_OPTIONS[0];
 
   const payload: RoomPayload = {
     roomNumber: form.value.roomNumber.trim(),
@@ -111,7 +146,10 @@ async function handleSubmit(): Promise<void> {
     } else {
       await roomService.create(payload);
     }
-    router.push({ name: 'rooms' });
+    await router.push({
+      name: 'rooms',
+      ...(isEditMode.value ? {} : { query: { created: '1' } }),
+    });
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to save room.';
   } finally {
@@ -202,10 +240,11 @@ function goBack(): void {
               <select
                 v-model="form.roomTypeId"
                 @change="handleRoomTypeChange(form.roomTypeId)"
+                :disabled="loadingRoomTypes || roomTypeOptions.length === 0"
                 class="w-full appearance-none rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 pr-9 text-sm text-[#0F3D2E] focus:border-[#174A3A] focus:outline-none"
               >
                 <option
-                  v-for="rt in ROOM_TYPE_OPTIONS"
+                  v-for="rt in roomTypeOptions"
                   :key="rt.id"
                   :value="rt.id"
                 >
@@ -293,9 +332,8 @@ function goBack(): void {
                 class="w-full appearance-none rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 pr-9 text-sm text-[#0F3D2E] focus:border-[#174A3A] focus:outline-none"
               >
                 <option value="Ready">Ready</option>
-                <option value="Cleaning needed">Cleaning needed</option>
-                <option value="Deep clean">Deep clean</option>
-                <option value="Inspection pending">Inspection pending</option>
+                <option value="Dirty">Dirty</option>
+                <option value="Cleaning">Cleaning</option>
               </select>
               <ChevronDown
                 class="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
@@ -326,7 +364,7 @@ function goBack(): void {
             </button>
             <button
               type="submit"
-              :disabled="submitting"
+              :disabled="submitting || loadingRoomTypes || roomTypeOptions.length === 0"
               class="rounded-lg bg-[#174A3A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0F3D2E] disabled:opacity-50"
             >
               {{

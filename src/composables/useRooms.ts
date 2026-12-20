@@ -1,13 +1,14 @@
 // src/composables/useRooms.js
 import { computed, ref } from 'vue';
 import { roomService } from '../services/roomService';
+import type { Room, RoomPayload, RoomStatus } from '../types/room';
 
-export const ROOM_STATUSES = ['Available', 'Occupied', 'Cleaning', 'Maintenance'];
+export const ROOM_STATUSES: RoomStatus[] = ['Available', 'Occupied', 'Maintenance'];
 
 export function useRooms() {
-  const rooms = ref([]);
+  const rooms = ref<Room[]>([]);
   const searchQuery = ref('');
-  const selectedStatus = ref('ALL');
+  const selectedStatus = ref<'ALL' | RoomStatus>('ALL');
   const selectedRoomTypeId = ref('ALL');
   const loading = ref(false);
   const submitting = ref(false);
@@ -17,7 +18,7 @@ export function useRooms() {
     loading.value = true;
     error.value = '';
     try {
-      rooms.value = await roomService.getAll();
+      rooms.value = await roomService.getRooms();
     } catch (err) {
       error.value = err?.message || 'Failed to load rooms.';
     } finally {
@@ -28,7 +29,7 @@ export function useRooms() {
   const filteredRooms = computed(() => {
     return rooms.value.filter((room) => {
       const matchesStatus =
-        selectedStatus.value === 'ALL' || room.status === selectedStatus.value;
+        selectedStatus.value === 'ALL' || room.roomStatus === selectedStatus.value;
       const matchesType =
         selectedRoomTypeId.value === 'ALL' ||
         String(room.roomTypeId) === String(selectedRoomTypeId.value);
@@ -42,12 +43,12 @@ export function useRooms() {
     });
   });
 
-  async function createRoom(data) {
+  async function createRoom(data: RoomPayload) {
     submitting.value = true;
     error.value = '';
     try {
-      const created = await roomService.create(data);
-      rooms.value = [created, ...rooms.value];
+      await roomService.create(data);
+      await fetchRooms();
       return true;
     } catch (err) {
       error.value = err?.message || 'Failed to create room.';
@@ -57,12 +58,12 @@ export function useRooms() {
     }
   }
 
-  async function updateRoom(id, data) {
+  async function updateRoom(id: string, data: RoomPayload) {
     submitting.value = true;
     error.value = '';
     try {
-      const updated = await roomService.update(id, data);
-      rooms.value = rooms.value.map((r) => (r.id === id ? updated : r));
+      await roomService.update(id, data);
+      await fetchRooms();
       return true;
     } catch (err) {
       error.value = err?.message || 'Failed to update room.';
@@ -72,17 +73,28 @@ export function useRooms() {
     }
   }
 
-  async function changeRoomStatus(room, nextStatus) {
-    if (!room || room.status === nextStatus) return;
-    const previousStatus = room.status;
-    // Optimistic update for snappy UI, rollback if it fails (ប្តូរ status ភ្លាមលើ UI ហើយត្រឡប់មកដើមវិញបើមានបញ្ហា)
-    room.status = nextStatus;
+  async function changeRoomStatus(room: Room, nextStatus: RoomStatus): Promise<void> {
+    if (room.roomStatus === nextStatus) return;
+    const previousStatus = room.roomStatus;
+    room.roomStatus = nextStatus;
     error.value = '';
     try {
-      await roomService.updateStatus(room.id, nextStatus);
+      const payload: RoomPayload = {
+        roomNumber: room.roomNumber,
+        roomTypeId: room.roomTypeId,
+        roomTypeName: room.roomTypeName,
+        roomTypeCode: room.roomTypeCode,
+        floor: room.floor,
+        capacity: room.capacity,
+        roomStatus: nextStatus,
+        housekeepingStatus: room.housekeepingStatus,
+        description: room.description,
+      };
+      await roomService.update(room.id, payload);
+      await fetchRooms();
     } catch (err) {
-      room.status = previousStatus;
-      error.value = err?.message || 'Failed to update room status.';
+      room.roomStatus = previousStatus;
+      error.value = err instanceof Error ? err.message : 'Failed to update room status.';
     }
   }
 

@@ -1,11 +1,10 @@
 // Typescript types, statuses, payloads & filters// src/types/room.ts
 export type RoomStatus = 'Available' | 'Occupied' | 'Maintenance';
 
-export type HousekeepingStatus =
-  | 'Ready'
-  | 'Cleaning needed'
-  | 'Deep clean'
-  | 'Inspection pending';
+export type HousekeepingStatus = 'Ready' | 'Dirty' | 'Cleaning';
+
+export type ApiRoomStatus = 'available' | 'occupied' | 'maintenance';
+export type ApiHousekeepingStatus = 'ready' | 'dirty' | 'cleaning';
 
 export interface RoomHistoryItem {
   id: string;
@@ -42,6 +41,15 @@ export interface RoomPayload {
   capacity: number;
   roomStatus: RoomStatus;
   housekeepingStatus: HousekeepingStatus;
+  description: string;
+}
+
+export interface RoomApiPayload {
+  room_type_id: number;
+  room_number: string;
+  floor: number;
+  status: ApiRoomStatus;
+  housekeeping_status: ApiHousekeepingStatus;
   description: string;
 }
 
