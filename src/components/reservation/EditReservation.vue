@@ -37,11 +37,16 @@ function handleSubmit(input: ReservationInput): void {
         <span class="mx-2">/</span>
         <span class="font-medium text-[#426451]">Edit</span>
       </nav>
-      <header class="flex flex-col items-start gap-3">
+      <header class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#56806A]">Reservation management</p>
+          <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">Edit Reservation</h1>
+          <p class="mt-1 text-sm text-[#6B7280]">Update the guest, stay, and room information.</p>
+        </div>
         <RouterLink
           v-if="reservation"
           :to="`/admin/reservation/${reservation.id}`"
-          class="inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold hover:bg-[#F4F8F1]"
+          class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold hover:bg-[#F4F8F1]"
         >
           <ArrowLeft :size="16" />
           Back to Reservation Details
@@ -49,22 +54,11 @@ function handleSubmit(input: ReservationInput): void {
         <RouterLink
           v-else
           to="/admin/reservation"
-          class="inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold hover:bg-[#F4F8F1]"
+          class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold hover:bg-[#F4F8F1]"
         >
           <ArrowLeft :size="16" />
           Back to Reservations
         </RouterLink>
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#56806A]">
-            Reservation management
-          </p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">
-            Edit Reservation
-          </h1>
-          <p class="mt-1 text-sm text-[#6B7280]">
-            Update the guest, stay, and room information.
-          </p>
-        </div>
       </header>
 
       <div

@@ -87,8 +87,8 @@ function cancelReservation(reservation: Reservation): void {
     <div class="mx-auto max-w-[1500px] space-y-6">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#56806A]">Front desk</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight text-[#183B30] sm:text-[28px]">Reservation Management</h1>
+          
+          <h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0F3D2E]">Reservation Management</h1>
           <p class="mt-1 text-sm text-[#6B7280]">Manage and monitor all hotel reservations.</p>
         </div>
         <button type="button" class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#103F31] focus:outline-none focus:ring-2 focus:ring-[#174A3A]/30 focus:ring-offset-2" @click="addReservation">

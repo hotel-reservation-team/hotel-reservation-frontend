@@ -1,8 +1,19 @@
 <template>
   <div class="mx-auto max-w-6xl space-y-6">
-    <div>
-      <h2 class="mt-1 text-2xl font-semibold tracking-tight text-[#103F31]">My profile</h2>
-      <p class="mt-1 text-sm text-[#6B7280]">View and manage your administrator account.</p>
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h2 class="mt-1 text-2xl font-semibold tracking-tight text-[#103F31]">My profile</h2>
+        <p class="mt-1 text-sm text-[#6B7280]">View and manage your administrator account.</p>
+      </div>
+      <button
+        type="button"
+        class="mt-1 hidden shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500 disabled:cursor-not-allowed disabled:opacity-60 md:inline-flex"
+        :disabled="loggingOut"
+        @click="handleLogout"
+      >
+        <LogOut :size="16" />
+        {{ loggingOut ? 'Logging out…' : 'Log out' }}
+      </button>
     </div>
 
     <p v-if="toast" role="status" class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ toast }}</p>
@@ -11,6 +22,18 @@
     <div class="mx-auto grid w-full max-w-6xl items-stretch gap-6 lg:grid-cols-2">
       <ProfileInformation :profile="profile" />
       <AccountSettings @edit="openForm('edit')" @change-password="openForm('password')" />
+    </div>
+
+    <div class="flex justify-end md:hidden">
+      <button
+        type="button"
+        class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+        :disabled="loggingOut"
+        @click="handleLogout"
+      >
+        <LogOut :size="16" />
+        {{ loggingOut ? 'Logging out…' : 'Log out' }}
+      </button>
     </div>
 
     <div v-if="activeForm" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#103F31]/40 p-3 sm:items-center sm:p-6" @click.self="closeForm">
@@ -35,6 +58,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { LogOut } from 'lucide-vue-next';
 import { useAuthStore } from '../../stores/authStore';
 import { changeAdminPassword, updateAdminProfile } from '../../services/adminProfileService';
 import type { AdminProfile, ChangeAdminPasswordInput, UpdateAdminProfileInput } from '../../types/adminProfile';
@@ -45,7 +70,9 @@ import ProfileHeader from '../../components/admin/profile/ProfileHeader.vue';
 import ProfileInformation from '../../components/admin/profile/ProfileInformation.vue';
 
 const authStore = useAuthStore();
+const router = useRouter();
 const profile = computed<AdminProfile>(() => ({ ...authStore.user!, username: authStore.user!.username }));
+const loggingOut = ref(false);
 const activeForm = ref<'edit' | 'password' | null>(null);
 const profileLoading = ref(false);
 const profileError = ref('');
@@ -53,6 +80,18 @@ const passwordLoading = ref(false);
 const passwordError = ref('');
 const passwordSuccess = ref('');
 const toast = ref('');
+
+async function handleLogout() {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    await authStore.logout();
+  } catch {
+    // The auth store clears the local session even if the logout request fails.
+  } finally {
+    await router.replace('/login');
+  }
+}
 
 function openForm(form: 'edit' | 'password') {
   profileError.value = '';

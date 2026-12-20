@@ -85,25 +85,19 @@ function confirmCancellation(): void {
         <span class="font-medium text-[#426451]">Reservation Details</span>
       </nav>
 
-      <header class="flex flex-col items-start gap-3">
+      <header class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#56806A]">Reservation management</p>
+          <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">Reservation Details</h1>
+          <p class="mt-1 text-sm text-[#6B7280]">Review the guest, stay, room, and payment information.</p>
+        </div>
         <RouterLink
           to="/admin/reservation"
-          class="inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold hover:bg-[#F4F8F1]"
+          class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold hover:bg-[#F4F8F1]"
         >
           <ArrowLeft :size="16" />
           Back to Reservations
         </RouterLink>
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#56806A]">
-            Reservation management
-          </p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">
-            Reservation Details
-          </h1>
-          <p class="mt-1 text-sm text-[#6B7280]">
-            Review the guest, stay, room, and payment information.
-          </p>
-        </div>
       </header>
 
       <div
