@@ -1,7 +1,7 @@
 <!-- Manage rooms list page (KPIs+filter+table+alert) -->
 <!-- src/views/rooms/RoomsView.vue -->
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   AlertTriangle,
@@ -11,12 +11,15 @@ import {
   ChevronLeft,
   ChevronRight,
   DoorClosed,
+  Eye,
+  Pencil,
   Plus,
+  Trash2,
   Search,
 } from 'lucide-vue-next';
 import { FLOOR_OPTIONS, roomService } from '../../../services/roomService';
 import DeleteRoomModal from '../../../components/admin/rooms/DeleteRoomModal.vue';
-import type { Room, RoomStatus } from '../../../types/room';
+import type { ApiRoomStatus, Room, RoomFilters, RoomStatus } from '../../../types/room';
 
 const router = useRouter();
 
@@ -30,19 +33,47 @@ const searchQuery = ref<string>('');
 const selectedFloor = ref<string>('ALL');
 const selectedStatus = ref<string>('ALL');
 const currentPage = ref<number>(1);
+const lastPage = ref<number>(1);
+const total = ref<number>(0);
 const pageSize = 6;
+let latestRequest = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 const roomToDelete = ref<Room | null>(null);
 
-async function fetchRooms(): Promise<void> {
+function buildFilters(page: number): RoomFilters {
+  const filters: RoomFilters = { page, per_page: pageSize };
+  const search = searchQuery.value.trim();
+  if (search) filters.search = search;
+  if (selectedFloor.value !== 'ALL') filters.floor = Number(selectedFloor.value);
+  if (selectedStatus.value !== 'ALL') {
+    const status: Record<string, ApiRoomStatus> = {
+      Available: 'available',
+      Occupied: 'occupied',
+      Maintenance: 'maintenance',
+    };
+    filters.status = status[selectedStatus.value];
+  }
+  return filters;
+}
+
+async function fetchRooms(page = currentPage.value): Promise<void> {
+  currentPage.value = Math.max(1, Math.min(page, lastPage.value || 1));
+  const requestId = ++latestRequest;
   loading.value = true;
   error.value = null;
   try {
-    rooms.value = await roomService.getRooms();
+    const result = await roomService.getPage(buildFilters(currentPage.value));
+    if (requestId !== latestRequest) return;
+    rooms.value = result.data;
+    currentPage.value = result.current_page;
+    lastPage.value = result.last_page;
+    total.value = result.total;
   } catch (err) {
+    if (requestId !== latestRequest) return;
     error.value = err instanceof Error ? err.message : 'Failed to load rooms.';
   } finally {
-    loading.value = false;
+    if (requestId === latestRequest) loading.value = false;
   }
 }
 
@@ -54,7 +85,7 @@ onMounted(() => {
   void fetchRooms();
 });
 
-const totalRoomsCount = computed<number>(() => rooms.value.length);
+const totalRoomsCount = computed<number>(() => total.value);
 const availableRoomsCount = computed<number>(
   () => rooms.value.filter((r) => r.roomStatus === 'Available').length
 );
@@ -75,30 +106,6 @@ const offlineRooms = computed<Room[]>(
   () => rooms.value.filter((r) => r.roomStatus === 'Maintenance')
 );
 
-const filteredRooms = computed<Room[]>(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-  return rooms.value.filter((room) => {
-    const matchesSearch =
-      !q ||
-      room.roomNumber.toLowerCase().includes(q) ||
-      room.roomTypeName.toLowerCase().includes(q);
-    const matchesFloor =
-      selectedFloor.value === 'ALL' || String(room.floor) === selectedFloor.value;
-    const matchesStatus =
-      selectedStatus.value === 'ALL' || room.roomStatus === selectedStatus.value;
-    return matchesSearch && matchesFloor && matchesStatus;
-  });
-});
-
-const totalPages = computed<number>(() =>
-  Math.max(1, Math.ceil(filteredRooms.value.length / pageSize))
-);
-
-const paginatedRooms = computed<Room[]>(() => {
-  const start = (currentPage.value - 1) * pageSize;
-  return filteredRooms.value.slice(start, start + pageSize);
-});
-
 const housekeepingAlertRoom = computed<Room | undefined>(() =>
   rooms.value.find(
     (r) =>
@@ -107,8 +114,41 @@ const housekeepingAlertRoom = computed<Room | undefined>(() =>
   )
 );
 
-watch([searchQuery, selectedFloor, selectedStatus], () => {
+let skipNextFilterWatch = false;
+
+watch([searchQuery, selectedFloor, selectedStatus], ([, floor, status], [, previousFloor, previousStatus]) => {
+  if (skipNextFilterWatch) {
+    skipNextFilterWatch = false;
+    return;
+  }
+
+  if (searchTimer) clearTimeout(searchTimer);
   currentPage.value = 1;
+
+  const filtersChanged = floor !== previousFloor || status !== previousStatus;
+  if (filtersChanged) {
+    void fetchRooms(1);
+    return;
+  }
+
+  searchTimer = setTimeout(() => void fetchRooms(1), 300);
+});
+
+function clearSearchAndFilters(clearSearch: boolean, clearFilters: boolean): void {
+  if (searchTimer) clearTimeout(searchTimer);
+  skipNextFilterWatch = true;
+  if (clearSearch) searchQuery.value = '';
+  if (clearFilters) {
+    selectedFloor.value = 'ALL';
+    selectedStatus.value = 'ALL';
+  }
+  currentPage.value = 1;
+  void fetchRooms(1);
+}
+
+onBeforeUnmount(() => {
+  if (searchTimer) clearTimeout(searchTimer);
+  latestRequest += 1;
 });
 
 function canDeleteRoom(room: Room): boolean {
@@ -155,8 +195,11 @@ async function handleConfirmDelete(): Promise<void> {
   try {
     const targetId = roomToDelete.value.id;
     await roomService.remove(targetId);
-    rooms.value = rooms.value.filter((r) => r.id !== targetId);
     roomToDelete.value = null;
+    await fetchRooms(currentPage.value);
+    if (rooms.value.length === 0 && currentPage.value > 1) {
+      await fetchRooms(currentPage.value - 1);
+    }
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to delete room.';
     roomToDelete.value = null;
@@ -167,8 +210,8 @@ async function handleConfirmDelete(): Promise<void> {
 </script>
 
 <template>
-  <section class="bg-transparent text-[#0F3D2E]">
-    <div class="mx-auto max-w-6xl space-y-6">
+  <section class=" min-h-screen bg-[#F4F8F1] text-[#0F3D2E]">
+    <div class="mx-auto max-w-7xl space-y-6">
       <!-- Page Header -->
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -186,7 +229,7 @@ async function handleConfirmDelete(): Promise<void> {
         <button
           type="button"
           @click="goToAddRoom"
-          class="inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0F3D2E]"
+          class="inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 mt-5 text-sm font-semibold text-white transition hover:bg-[#0F3D2E]"
         >
           <Plus class="h-4 w-4" :stroke-width="2.2" />
           <span>Add room</span>
@@ -280,13 +323,45 @@ async function handleConfirmDelete(): Promise<void> {
       <!-- Empty State -->
       <div
         v-else-if="!error && rooms.length === 0"
-        class="rounded-xl border border-[#DCE6DC] bg-white p-10 text-center"
+        class="rounded-xl border border-[#DCE6DC] bg-white px-6 py-10 text-center sm:px-10"
       >
-        <h2 class="text-base font-semibold text-[#0F3D2E]">No rooms in inventory</h2>
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F2F7F2] text-[#174A3A]">
+          <Search class="h-5 w-5" aria-hidden="true" />
+        </div>
+        <h2 class="mt-4 text-base font-semibold text-[#0F3D2E]">
+          {{ searchQuery.trim() ? (selectedFloor !== 'ALL' || selectedStatus !== 'ALL' ? 'No rooms match your filters' : 'No rooms found') : (selectedFloor !== 'ALL' || selectedStatus !== 'ALL' ? 'No rooms match your filters' : 'No rooms in inventory') }}
+        </h2>
         <p class="mt-1 text-sm text-[#6B7280]">
-          Add your first room to manage availability and housekeeping status.
+          {{ searchQuery.trim() ? (selectedFloor !== 'ALL' || selectedStatus !== 'ALL' ? 'Try changing your filters or clear them to see all rooms.' : "We couldn't find any rooms matching your search.") : (selectedFloor !== 'ALL' || selectedStatus !== 'ALL' ? 'Try changing your filters or clear them to see all rooms.' : 'Add your first room to manage availability and housekeeping status.') }}
         </p>
+        <div v-if="searchQuery.trim() || selectedFloor !== 'ALL' || selectedStatus !== 'ALL'" class="mt-4 flex flex-wrap justify-center gap-2">
+          <button
+            v-if="searchQuery.trim() && (selectedFloor !== 'ALL' || selectedStatus !== 'ALL')"
+            type="button"
+            @click="clearSearchAndFilters(true, true)"
+            class="inline-flex items-center rounded-lg bg-[#174A3A] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0F3D2E]"
+          >
+            Clear All
+          </button>
+          <button
+            v-else-if="searchQuery.trim()"
+            type="button"
+            @click="clearSearchAndFilters(true, false)"
+            class="inline-flex items-center rounded-lg bg-[#174A3A] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0F3D2E]"
+          >
+            Clear Search
+          </button>
+          <button
+            v-else
+            type="button"
+            @click="clearSearchAndFilters(false, true)"
+            class="inline-flex items-center rounded-lg bg-[#174A3A] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0F3D2E]"
+          >
+            Clear Filters
+          </button>
+        </div>
         <button
+          v-else
           type="button"
           @click="goToAddRoom"
           class="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0F3D2E]"
@@ -309,7 +384,7 @@ async function handleConfirmDelete(): Promise<void> {
             </p>
           </div>
           <span class="rounded-full bg-[#F2F7F2] px-3 py-1 text-xs font-medium text-[#174A3A]">
-            {{ rooms.length }} rooms
+            {{ total }} rooms
           </span>
         </div>
 
@@ -366,7 +441,7 @@ async function handleConfirmDelete(): Promise<void> {
 
         <!-- Filtered Empty State -->
         <div
-          v-if="paginatedRooms.length === 0"
+          v-if="rooms.length === 0"
           class="mt-4 rounded-lg border border-[#DCE6DC] bg-[#F6F9F4] py-8 text-center text-sm text-[#6B7280]"
         >
           No rooms match your current search or filters.
@@ -382,12 +457,12 @@ async function handleConfirmDelete(): Promise<void> {
                 <th class="px-4 py-3">Floor</th>
                 <th class="px-4 py-3">Capacity</th>
                 <th class="px-4 py-3">Room status</th>
-                <th class="px-1 py-3">Actions</th>
+                <th class="px-8 py-3">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[#EEF3EE]">
               <tr
-                v-for="room in paginatedRooms"
+                v-for="room in rooms"
                 :key="room.id"
                 class="transition hover:bg-[#F8FBF7]"
               >
@@ -411,32 +486,37 @@ async function handleConfirmDelete(): Promise<void> {
                     {{ room.roomStatus }}
                   </span>
                 </td>
-                <td class="px-1 py-3.5 text-xs font-medium whitespace-nowrap">
-                  <button
-                    type="button"
-                    @click="goToDetail(room)"
-                    class="text-[#374151] hover:text-[#0F3D2E] hover:underline"
-                  >
-                    View
-                  </button>
-                  <span class="mx-1.5 text-[#9CA3AF]">·</span>
-                  <button
-                    type="button"
-                    @click="goToEdit(room)"
-                    class="text-[#374151] hover:text-[#0F3D2E] hover:underline"
-                  >
-                    Edit
-                  </button>
-                  <template v-if="canDeleteRoom(room)">
-                    <span class="mx-2 text-[#DCE6DC]">|</span>
+                <td class="px-1 py-3.5">
+                  <div class="flex items-center justify-start gap-1">
                     <button
                       type="button"
-                      @click="openDeleteModal(room)"
-                      class="text-[#DC2626] hover:text-[#B91C1C] hover:underline"
+                      :aria-label="'View room ' + room.roomNumber"
+                      title="View room"
+                      @click="goToDetail(room)"
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#374151] transition hover:bg-[#F2F7F2] hover:text-[#0F3D2E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174A3A]"
                     >
-                      Delete
+                      <Eye class="h-4 w-4" aria-hidden="true" />
                     </button>
-                  </template>
+                    <button
+                      type="button"
+                      :aria-label="'Edit room ' + room.roomNumber"
+                      title="Edit room"
+                      @click="goToEdit(room)"
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#374151] transition hover:bg-[#F2F7F2] hover:text-[#0F3D2E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174A3A]"
+                    >
+                      <Pencil class="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      v-if="canDeleteRoom(room)"
+                      type="button"
+                      :aria-label="'Delete room ' + room.roomNumber"
+                      title="Delete room"
+                      @click="openDeleteModal(room)"
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#DC2626] transition hover:bg-[#FEF2F2] hover:text-[#B91C1C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B91C1C]"
+                    >
+                      <Trash2 class="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -445,14 +525,14 @@ async function handleConfirmDelete(): Promise<void> {
 
         <!-- Footer Count + Pagination -->
         <div class="mt-4 flex items-center justify-between border-t border-[#EEF3EE] pt-3 text-xs text-[#6B7280]">
-          <span>Showing {{ filteredRooms.length }} records</span>
+          <span>Showing {{ total }} records</span>
 
           <div class="flex items-center gap-2">
             <button
               type="button"
               :disabled="currentPage <= 1"
               aria-label="Previous page"
-              @click="currentPage--"
+              @click="fetchRooms(currentPage - 1)"
               class="rounded p-1 text-[#6B7280] hover:bg-[#F2F7F2] hover:text-[#0F3D2E] disabled:opacity-40"
             >
               <ChevronLeft class="h-4 w-4" />
@@ -460,9 +540,9 @@ async function handleConfirmDelete(): Promise<void> {
             <span class="font-semibold text-[#0F3D2E]">{{ currentPage }}</span>
             <button
               type="button"
-              :disabled="currentPage >= totalPages"
+              :disabled="currentPage >= lastPage"
               aria-label="Next page"
-              @click="currentPage++"
+              @click="fetchRooms(currentPage + 1)"
               class="rounded p-1 text-[#6B7280] hover:bg-[#F2F7F2] hover:text-[#0F3D2E] disabled:opacity-40"
             >
               <ChevronRight class="h-4 w-4" />

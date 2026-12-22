@@ -60,7 +60,7 @@ function goToEdit(): void {
 
 <template>
   <section class="bg-transparent text-[#0F3D2E]">
-    <div class="mx-auto max-w-6xl space-y-6">
+    <div class="mx-auto max-w-7xl space-y-6">
       <!-- Header -->
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>

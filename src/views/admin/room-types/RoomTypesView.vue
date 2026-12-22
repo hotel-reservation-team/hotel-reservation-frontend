@@ -1,4 +1,4 @@
-<!-- src/views/room-types/RoomTypesView.vue -->
+﻿<!-- src/views/room-types/RoomTypesView.vue -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -194,7 +194,7 @@ function clearFilters(): void {
           <button
             type="button"
             @click="goToCreate"
-            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0F3D2E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174A3A]"
+            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 mt-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0F3D2E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174A3A]"
           >
             <Plus class="h-4 w-4" aria-hidden="true" />
             <span>Add Room Type</span>
@@ -361,8 +361,8 @@ function clearFilters(): void {
               </select>
             </label>
           </div>
-          <div class="mb-4 rounded-xl border border-[#DCE6DC] bg-white p-3 sm:p-4">
-            <label for="room-type-search" class="mb-2 block text-sm font-semibold text-[#174A3A]">
+          <div class="mb-4 rounded-xl border border-[#DCE6DC] bg-[#F4F8F1] p-3 sm:p-4">
+            <label for="room-type-search" class="mb-2 block text-sm font-semibold text-[#174A3A] ">
               Search room types
             </label>
             <div class="relative">
@@ -403,7 +403,7 @@ function clearFilters(): void {
                 <select
                   v-model="selectedStatus"
                   aria-label="Filter by status"
-                  class="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-sm font-normal text-[#0F3D2E] outline-none transition focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/10"
+                  class="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white px-3 text-sm font-normal text-[#0F3D2E] outline-none transition focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/10 "
                 >
                   <option value="ALL">All statuses</option>
                   <option value="active">Active</option>
@@ -474,7 +474,7 @@ function clearFilters(): void {
                   <th class="px-4 py-3">Base rate</th>
                   <th class="px-4 py-3">Rooms</th>
                   <th class="px-4 py-3">Status</th>
-                  <th class="rounded-r-lg px-4 py-3">Actions</th>
+                  <th class="px-10 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#DCE6DC]">

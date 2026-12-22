@@ -12,10 +12,10 @@ withDefaults(
 <template>
   <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
     <div class="min-w-0">
-      <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#174A3A]">
+      <p class="text-[11px] font-bold uppercase text-[#174A3A] tracking-wider">
         {{ eyebrow }}
       </p>
-      <h1 class="mt-1 flex items-center gap-2.5 text-3xl font-bold tracking-tight text-[#0F3D2E] sm:text-4xl">
+      <h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0F3D2E] flex items-center">
         <slot name="icon" />
         {{ title }}
       </h1>

@@ -7,13 +7,15 @@ import type {
   HousekeepingStatus,
   Room,
   RoomApiPayload,
+  RoomFilters,
+  RoomPage,
   RoomOptionType,
   RoomPayload,
   RoomStatus,
 } from '../types/room';
 import api from './api'; // Keep ready for when backend endpoints are live
 
-const USE_MOCK = true; // getAll/remove retain mock behavior; room reads, create, and update use the API.
+const USE_MOCK = false; // getAll/remove retain mock behavior; room reads, create, and update use the API.
 
 export const ROOM_TYPE_OPTIONS: RoomOptionType[] = [
   { id: 'rt-1', name: 'Deluxe King', code: 'DLK', defaultCapacity: 2 },
@@ -363,7 +365,37 @@ async function fetchRoomsFromApi(): Promise<Room[]> {
   }
 }
 
+function normalizeRoomPage(value: unknown): RoomPage {
+  const envelope = asRecord(value);
+  const page = Array.isArray(envelope.data) ? envelope : asRecord(envelope.data);
+  if (!Array.isArray(page.data)) {
+    throw new Error('The rooms response did not contain a paginated room collection.');
+  }
+
+  const data = page.data.map(normalizeRoom);
+  return {
+    data,
+    current_page: numberValue(page.current_page, 1),
+    last_page: Math.max(1, numberValue(page.last_page, 1)),
+    per_page: numberValue(page.per_page, data.length),
+    total: numberValue(page.total, data.length),
+  };
+}
+
+async function fetchRoomPage(filters: RoomFilters = {}): Promise<RoomPage> {
+  try {
+    const response = await api.get<unknown>('/admin/rooms', { params: filters });
+    return normalizeRoomPage(response.data);
+  } catch (error) {
+    throw roomRequestError(error);
+  }
+}
+
 export const roomService = {
+  async getPage(filters: RoomFilters = {}): Promise<RoomPage> {
+    return fetchRoomPage(filters);
+  },
+
   async getRooms(): Promise<Room[]> {
     return fetchRoomsFromApi();
   },

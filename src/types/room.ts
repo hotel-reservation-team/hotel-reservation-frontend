@@ -32,6 +32,22 @@ export interface Room {
   history: RoomHistoryItem[];
 }
 
+export interface RoomPage {
+  data: Room[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export interface RoomFilters {
+  search?: string;
+  status?: ApiRoomStatus;
+  floor?: number;
+  per_page?: number;
+  page?: number;
+}
+
 export interface RoomPayload {
   roomNumber: string;
   roomTypeId: string;

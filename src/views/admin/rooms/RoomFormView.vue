@@ -4,7 +4,6 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ArrowLeft, ChevronDown } from 'lucide-vue-next';
 import {
-  CAPACITY_OPTIONS,
   FLOOR_OPTIONS,
   roomService,
 } from '../../../services/roomService';
@@ -23,7 +22,7 @@ const props = defineProps<{
 const router = useRouter();
 
 const isEditMode = computed<boolean>(() => Boolean(props.id));
-const loadingInitial = ref<boolean>(false);
+const loadingInitial = ref<boolean>(Boolean(props.id));
 const submitting = ref<boolean>(false);
 const loadingRoomTypes = ref<boolean>(false);
 const roomTypes = ref<RoomType[]>([]);
@@ -32,8 +31,10 @@ const roomTypeOptions = computed(() =>
     id: type.id,
     name: type.name,
     code: type.code,
-    defaultCapacity: type.capacity,
   }))
+);
+const selectedRoomType = computed<RoomType | null>(
+  () => roomTypes.value.find((type) => type.id === form.value.roomTypeId) ?? null
 );
 const error = ref<string | null>(null);
 
@@ -41,7 +42,6 @@ const form = ref<{
   roomNumber: string;
   roomTypeId: string;
   floor: number;
-  capacity: number;
   roomStatus: RoomStatus;
   housekeepingStatus: HousekeepingStatus;
   description: string;
@@ -49,7 +49,6 @@ const form = ref<{
   roomNumber: '',
   roomTypeId: '',
   floor: 2,
-  capacity: CAPACITY_OPTIONS[0],
   roomStatus: 'Available',
   housekeepingStatus: 'Ready',
   description: '',
@@ -65,7 +64,6 @@ async function loadRoomTypes(): Promise<void> {
     }
     if (!roomTypes.value.some((type) => type.id === form.value.roomTypeId)) {
       form.value.roomTypeId = roomTypes.value[0].id;
-      form.value.capacity = roomTypes.value[0].capacity;
     }
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to load room types.';
@@ -88,7 +86,6 @@ async function loadExistingRoom(): Promise<void> {
       roomNumber: existing.roomNumber,
       roomTypeId: existing.roomTypeId,
       floor: existing.floor,
-      capacity: existing.capacity,
       roomStatus: existing.roomStatus,
       housekeepingStatus: existing.housekeepingStatus,
       description: existing.description,
@@ -106,20 +103,13 @@ onMounted(async () => {
 });
 watch(() => props.id, loadExistingRoom);
 
-function handleRoomTypeChange(newTypeId: string): void {
-  const matched = roomTypeOptions.value.find((t) => t.id === newTypeId);
-  if (matched && !isEditMode.value) {
-    form.value.capacity = matched.defaultCapacity;
-  }
-}
-
 async function handleSubmit(): Promise<void> {
   if (!form.value.roomNumber.trim()) {
     error.value = 'Room number is required.';
     return;
   }
 
-  const selectedType = roomTypeOptions.value.find((type) => type.id === form.value.roomTypeId);
+  const selectedType = selectedRoomType.value;
   if (!selectedType) {
     error.value = 'Select an active room type before adding a room.';
     return;
@@ -134,7 +124,7 @@ async function handleSubmit(): Promise<void> {
     roomTypeName: selectedType.name,
     roomTypeCode: selectedType.code,
     floor: Number(form.value.floor),
-    capacity: Number(form.value.capacity),
+    capacity: selectedType.capacity,
     roomStatus: form.value.roomStatus,
     housekeepingStatus: form.value.housekeepingStatus,
     description: form.value.description.trim(),
@@ -168,7 +158,7 @@ function goBack(): void {
 
 <template>
   <section class="bg-transparent text-[#0F3D2E]">
-    <div class="mx-auto max-w-6xl space-y-6">
+    <div class="mx-auto max-w-7xl space-y-6">
       <!-- Page Header -->
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -239,7 +229,6 @@ function goBack(): void {
             <div class="relative mt-1.5">
               <select
                 v-model="form.roomTypeId"
-                @change="handleRoomTypeChange(form.roomTypeId)"
                 :disabled="loadingRoomTypes || roomTypeOptions.length === 0"
                 class="w-full appearance-none rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 pr-9 text-sm text-[#0F3D2E] focus:border-[#174A3A] focus:outline-none"
               >
@@ -284,23 +273,13 @@ function goBack(): void {
             <label class="block text-xs font-semibold text-[#0F3D2E]">
               Capacity
             </label>
-            <div class="relative mt-1.5">
-              <select
-                v-model.number="form.capacity"
-                class="w-full appearance-none rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 pr-9 text-sm text-[#0F3D2E] focus:border-[#174A3A] focus:outline-none"
-              >
-                <option
-                  v-for="cap in CAPACITY_OPTIONS"
-                  :key="cap"
-                  :value="cap"
-                >
-                  {{ cap }} guests
-                </option>
-              </select>
-              <ChevronDown
-                class="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
-              />
-            </div>
+            <input
+              :value="selectedRoomType ? selectedRoomType.capacity + ' guests' : ''"
+              type="text"
+              readonly
+              aria-readonly="true"
+              class="mt-1.5 w-full rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm text-[#0F3D2E]"
+            />
           </div>
 
           <div>
