@@ -1,29 +1,48 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { ArrowLeft } from 'lucide-vue-next';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import ReservationForm from './ReservationForm.vue';
 import ReservationToast from './ReservationToast.vue';
-import { getReservation, updateReservation, type ReservationInput } from '../../composables/useReservations';
+import type { ReservationInput } from '../../composables/useReservations';
+import { reservationService } from '../../services/reservationService';
+import type { Reservation } from '../../types/reservation';
 
 const route = useRoute();
 const router = useRouter();
-const reservation = computed(() => getReservation(route.params.id));
+const reservation = ref<Reservation | null>(null);
+const loading = ref(true);
+const errorMessage = ref('');
 const submitting = ref(false);
 const toast = ref('');
 let navigationTimer: ReturnType<typeof setTimeout> | undefined;
 onUnmounted(() => { if (navigationTimer) clearTimeout(navigationTimer); });
 
-function handleSubmit(input: ReservationInput): void {
+onMounted(async () => {
+  try {
+    reservation.value = await reservationService.getById(route.params.id);
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : 'Could not load this reservation.';
+  } finally {
+    loading.value = false;
+  }
+});
+
+async function handleSubmit(input: ReservationInput): Promise<void> {
   if (!reservation.value) return;
   submitting.value = true;
-  const updated = updateReservation(reservation.value.id, input);
-  if (!updated) {
+  errorMessage.value = '';
+  try {
+    const updated = await reservationService.update(reservation.value.id, input, reservation.value);
+    toast.value = 'Reservation updated successfully.';
+    navigationTimer = setTimeout(() => { void router.push(`/admin/reservation/${updated.id}`); }, 900);
+  } catch (error) {
+    errorMessage.value = error instanceof Error
+      ? error.message
+      : 'Could not update the reservation. Please try again.';
+  } finally {
     submitting.value = false;
-    return;
   }
-  toast.value = 'Reservation updated successfully.';
-  navigationTimer = setTimeout(() => { void router.push(`/admin/reservation/${updated.id}`); }, 900);
 }
 </script>
 
@@ -61,13 +80,16 @@ function handleSubmit(input: ReservationInput): void {
         </RouterLink>
       </header>
 
+      <div v-if="loading" class="rounded-xl border border-[#E3EBE5] bg-white p-8 text-center text-sm text-[#6B7280]" aria-live="polite">
+        Loading reservation...
+      </div>
       <div
-        v-if="!reservation"
+        v-else-if="!reservation"
         class="rounded-xl border border-dashed border-[#DCE6DC] bg-white px-5 py-14 text-center shadow-sm"
       >
         <h2 class="text-base font-semibold">Reservation not found</h2>
         <p class="mt-1 text-sm text-[#6B7280]">
-          It may have been removed or the link may be incorrect.
+          {{ errorMessage || 'It may have been removed or the link may be incorrect.' }}
         </p>
         <RouterLink
           to="/admin/reservation"
@@ -85,6 +107,9 @@ function handleSubmit(input: ReservationInput): void {
         @submit="handleSubmit"
         @cancel="router.push(`/admin/reservation/${reservation.id}`)"
       />
+      <p v-if="errorMessage && reservation" role="alert" class="rounded-lg border border-[#FECACA] bg-white px-4 py-3 text-sm text-[#991B1B]">
+        {{ errorMessage }}
+      </p>
     </div>
     <ReservationToast :message="toast" @dismiss="toast = ''" />
   </section>

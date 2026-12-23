@@ -7,6 +7,8 @@ defineProps<{
   busy?: boolean;
   title?: string;
   message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -65,7 +67,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             class="rounded-lg border border-[#DCE6DC] px-4 py-2 text-sm font-medium text-[#183B30] hover:bg-[#F4F8F1]"
             @click="emit('cancel')"
           >
-            Keep reservation
+            {{ cancelLabel || 'Keep reservation' }}
           </button>
           <button
             type="button"
@@ -73,7 +75,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             class="rounded-lg bg-[#B42323] px-4 py-2 text-sm font-medium text-white hover:bg-[#991B1B] disabled:opacity-60"
             @click="emit('confirm')"
           >
-            {{ busy ? 'Cancelling…' : 'Cancel reservation' }}
+            {{ busy ? 'Working...' : (confirmLabel || 'Cancel reservation') }}
           </button>
         </div>
       </div>
