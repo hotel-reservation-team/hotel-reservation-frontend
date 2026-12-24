@@ -4,19 +4,30 @@ import { ArrowLeft } from 'lucide-vue-next';
 import { RouterLink, useRouter } from 'vue-router';
 import ReservationForm from './ReservationForm.vue';
 import ReservationToast from './ReservationToast.vue';
-import { createReservation, type ReservationInput } from '../../composables/useReservations';
+import type { ReservationInput } from '../../composables/useReservations';
+import { reservationService } from '../../services/reservationService';
 
 const router = useRouter();
 const submitting = ref(false);
 const toast = ref('');
+const errorMessage = ref('');
 let navigationTimer: ReturnType<typeof setTimeout> | undefined;
 onUnmounted(() => { if (navigationTimer) clearTimeout(navigationTimer); });
 
-function handleSubmit(input: ReservationInput): void {
+async function handleSubmit(input: ReservationInput): Promise<void> {
   submitting.value = true;
-  createReservation(input);
-  toast.value = 'Reservation created successfully.';
-  navigationTimer = setTimeout(() => { void router.push('/admin/reservation'); }, 900);
+  errorMessage.value = '';
+  try {
+    const created = await reservationService.create(input);
+    toast.value = 'Reservation created successfully.';
+    navigationTimer = setTimeout(() => { void router.push(`/admin/reservations/${created.id}/payment`); }, 900);
+  } catch (error) {
+    errorMessage.value = error instanceof Error
+      ? error.message
+      : 'Could not create the reservation. Please try again.';
+  } finally {
+    submitting.value = false;
+  }
 }
 </script>
 
@@ -55,6 +66,9 @@ function handleSubmit(input: ReservationInput): void {
         @submit="handleSubmit"
         @cancel="router.push('/admin/reservation')"
       />
+      <p v-if="errorMessage" role="alert" class="rounded-lg border border-[#FECACA] bg-white px-4 py-3 text-sm text-[#991B1B]">
+        {{ errorMessage }}
+      </p>
     </div>
     <ReservationToast :message="toast" @dismiss="toast = ''" />
   </section>

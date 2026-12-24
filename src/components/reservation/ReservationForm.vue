@@ -9,7 +9,7 @@ import {
 } from 'lucide-vue-next';
 import { roomService } from '../../services/roomService';
 import { roomTypeService } from '../../services/roomTypeService';
-import { mockReservations } from '../../data/mockReservations';
+import { reservationService } from '../../services/reservationService';
 import type { ReservationInput } from '../../composables/useReservations';
 import type { Reservation } from '../../types/reservation';
 import type { Room } from '../../types/room';
@@ -61,6 +61,7 @@ const loading = ref(true);
 const loadError = ref('');
 const rooms = ref<Room[]>([]);
 const roomTypes = ref<RoomType[]>([]);
+const reservations = ref<Reservation[]>([]);
 const errors = reactive<Record<string, string>>({});
 const today = new Date().toISOString().slice(0, 10);
 const originalNights = props.reservation
@@ -88,6 +89,7 @@ const form = reactive({
   children: props.reservation?.children ?? 0,
   roomTypeId: '',
   roomNumber: props.reservation?.roomNumber ?? '',
+  status: props.reservation?.status ?? 'Pending',
   specialRequests: props.reservation?.specialRequests ?? '',
 });
 
@@ -95,13 +97,18 @@ onMounted(async () => {
   loading.value = true;
   loadError.value = '';
   try {
-    const [roomData, typeData] = await Promise.all([
-      roomService.getAll(),
+    const [roomData, typeData, reservationData] = await Promise.all([
+      roomService.getRooms(),
       roomTypeService.getAll(),
+      reservationService.getAll(),
     ]);
     rooms.value = roomData;
     roomTypes.value = typeData;
-    const currentRoom = roomData.find((room) => room.roomNumber === props.reservation?.roomNumber);
+    reservations.value = reservationData;
+    const currentRoom = roomData.find((room) =>
+      (props.reservation?.roomId && room.id === props.reservation.roomId) ||
+      room.roomNumber === props.reservation?.roomNumber
+    );
     const existingName = props.reservation?.roomType.toLowerCase() ?? '';
     const matchedType =
       typeData.find(
@@ -115,6 +122,7 @@ onMounted(async () => {
     form.roomTypeId = props.reservation && !currentRoom
       ? 'legacy'
       : (matchedType?.id ?? '');
+    if (currentRoom) form.roomNumber = currentRoom.roomNumber;
   } catch (error) {
     loadError.value = error instanceof Error
       ? error.message
@@ -139,7 +147,7 @@ const availableRooms = computed(() =>
     if (room.roomTypeId !== form.roomTypeId) return false;
 
     const isCurrentRoom = room.roomNumber === props.reservation?.roomNumber;
-    if (room.roomStatus !== 'Available' && !isCurrentRoom) return false;
+    if ((room.roomStatus !== 'Available' || room.housekeepingStatus !== 'Ready') && !isCurrentRoom) return false;
 
     const guestCount = Number(form.adults) + Number(form.children);
     if (room.capacity < guestCount) return false;
@@ -148,8 +156,10 @@ const availableRooms = computed(() =>
       return isCurrentRoom || room.roomStatus === 'Available';
     }
 
-    const overlaps = propsReservationList.some((reservation) => {
-      const sameRoom = reservation.roomNumber === room.roomNumber;
+    const overlaps = reservations.value.some((reservation) => {
+      const sameRoom = reservation.roomId
+        ? reservation.roomId === room.id
+        : reservation.roomNumber === room.roomNumber;
       const sameReservation = reservation.id === props.reservation?.id;
       const active = reservation.status !== 'Cancelled';
       const datesOverlap =
@@ -163,8 +173,6 @@ const availableRooms = computed(() =>
   }),
 );
 
-// Mock availability reads the same module data that the reservation pages update.
-const propsReservationList = mockReservations;
 watch(availableRooms, (choices) => {
   const roomStillAvailable = choices.some(
     (room) => room.roomNumber === form.roomNumber,
@@ -193,6 +201,9 @@ function validate(): boolean {
     errors.email = 'Enter a valid email address.';
   }
   if (!form.phone.trim()) errors.phone = 'Enter a phone number.';
+  else if (!/^\+?[0-9()\s.-]{7,20}$/.test(form.phone.trim())) {
+    errors.phone = 'Enter a valid phone number.';
+  }
   if (!form.checkIn) errors.checkIn = 'Choose a check-in date.';
   if (!form.checkOut) errors.checkOut = 'Choose a check-out date.';
   else if (form.checkIn && form.checkOut <= form.checkIn) errors.checkOut = 'Check-out must be after check-in.';
@@ -223,6 +234,7 @@ function submit(): void {
   const canKeepExistingRoom = form.roomTypeId === 'legacy' && props.reservation?.roomNumber === form.roomNumber;
   if ((!selectedRoom || !roomType) && !canKeepExistingRoom) return;
   emit('submit', {
+    roomId: selectedRoom?.id ?? '',
     guestName: form.guestName.trim(),
     email: form.email.trim(),
     phone: form.phone.trim(),
@@ -235,7 +247,7 @@ function submit(): void {
     adults: Number(form.adults),
     children: Number(form.children),
     specialRequests: form.specialRequests.trim(),
-    status: props.reservation?.status ?? 'Pending',
+    status: form.status,
     createdAt: props.reservation?.createdAt ?? new Date().toISOString().slice(0, 10),
   });
 }

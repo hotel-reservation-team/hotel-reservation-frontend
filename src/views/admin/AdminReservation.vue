@@ -5,26 +5,40 @@ import { Ban, CalendarDays, CheckCircle2, Clock3, Plus, SearchX, XCircle } from 
 import ReservationFilters from '../../components/reservation/ReservationFilters.vue';
 import ReservationTable from '../../components/reservation/ReservationTable.vue';
 import type { Reservation } from '../../types/reservation';
-import { mockReservations } from '../../data/mockReservations';
+import { reservationService } from '../../services/reservationService';
+import ReservationConfirmDialog from '../../components/reservation/ReservationConfirmDialog.vue';
 
 const router = useRouter();
-const reservations = ref<Reservation[]>(mockReservations.map((item) => ({ ...item })));
+const reservations = ref<Reservation[]>([]);
 const loading = ref(true);
+const loadError = ref('');
 const searchQuery = ref('');
 const selectedStatus = ref('All');
+const selectedPaymentStatus = ref('All');
+const actionTarget = ref<Reservation | null>(null);
+const actionKind = ref<'cancel' | 'delete'>('cancel');
+const actionBusy = ref(false);
 const currentPage = ref(1);
 const itemsPerPage = ref(5);
 const notice = ref('');
-let loadingTimer: ReturnType<typeof setTimeout> | undefined;
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
-onMounted(() => {
-  loadingTimer = setTimeout(() => { loading.value = false; }, 300);
-});
+onMounted(loadReservations);
 onUnmounted(() => {
-  if (loadingTimer) clearTimeout(loadingTimer);
   if (noticeTimer) clearTimeout(noticeTimer);
 });
+
+async function loadReservations(): Promise<void> {
+  loading.value = true;
+  loadError.value = '';
+  try {
+    reservations.value = await reservationService.getAll();
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : 'Failed to load reservations.';
+  } finally {
+    loading.value = false;
+  }
+}
 
 const statistics = computed(() => ({
   total: reservations.value.length,
@@ -36,10 +50,11 @@ const statistics = computed(() => ({
 const filteredReservations = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
   return reservations.value.filter((item) => {
+    const code = (item.reservationCode || `RES-${String(item.id).padStart(4, '0')}`).toLowerCase();
     const matchesQuery = !query || String(item.id).includes(query.replace(/^#?(res-)?0*/, '')) ||
-      `res-${String(item.id).padStart(4, '0')}`.includes(query) ||
-      item.guestName.toLowerCase().includes(query) || item.phone.toLowerCase().includes(query);
-    return matchesQuery && (selectedStatus.value === 'All' || item.status === selectedStatus.value);
+      code.includes(query) || item.guestName.toLowerCase().includes(query);
+  return matchesQuery && (selectedStatus.value === 'All' || item.status === selectedStatus.value) &&
+    (selectedPaymentStatus.value === 'All' || item.paymentStatus === selectedPaymentStatus.value);
   });
 });
 
@@ -51,7 +66,7 @@ const paginatedReservations = computed(() => {
 const firstVisible = computed(() => filteredReservations.value.length ? (currentPage.value - 1) * itemsPerPage.value + 1 : 0);
 const lastVisible = computed(() => Math.min(currentPage.value * itemsPerPage.value, filteredReservations.value.length));
 
-watch([searchQuery, selectedStatus, itemsPerPage], () => { currentPage.value = 1; });
+watch([searchQuery, selectedStatus, selectedPaymentStatus, itemsPerPage], () => { currentPage.value = 1; });
 watch(totalPages, (pages) => { if (currentPage.value > pages) currentPage.value = pages; });
 
 function showNotice(message: string): void {
@@ -76,9 +91,32 @@ function editReservation(reservation: Reservation): void {
   void router.push(`/admin/reservation/${reservation.id}/edit`);
 }
 
-function cancelReservation(reservation: Reservation): void {
-  const item = reservations.value.find((entry) => entry.id === reservation.id);
-  if (item) item.status = 'Cancelled';
+function requestAction(reservation: Reservation, kind: 'cancel' | 'delete'): void {
+  actionTarget.value = reservation;
+  actionKind.value = kind;
+}
+
+function closeAction(): void {
+  if (!actionBusy.value) actionTarget.value = null;
+}
+
+async function confirmAction(): Promise<void> {
+  if (!actionTarget.value || actionBusy.value) return;
+  actionBusy.value = true;
+  try {
+    if (actionKind.value === 'cancel') {
+      await reservationService.cancel(actionTarget.value.id);
+      showNotice('Reservation cancelled. Any recorded payments remain in its history.');
+    } else {
+      if (actionTarget.value.payments?.length) throw new Error('This reservation has payment records and cannot be deleted.');
+      await reservationService.delete(actionTarget.value.id);
+      showNotice('Reservation deleted successfully.');
+    }
+    actionTarget.value = null;
+    await loadReservations();
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : 'Reservation action failed.');
+  } finally { actionBusy.value = false; }
 }
 </script>
 
@@ -119,11 +157,14 @@ function cancelReservation(reservation: Reservation): void {
             <div><h2 class="text-base font-semibold text-[#183B30]">All Reservations</h2><p class="mt-0.5 text-xs text-[#88948D]">Search and review guest stays.</p></div>
             <span class="text-xs font-medium text-[#6B7280]">{{ filteredReservations.length }} {{ filteredReservations.length === 1 ? 'reservation' : 'reservations' }}</span>
           </div>
-          <ReservationFilters v-model:search-query="searchQuery" v-model:selected-status="selectedStatus" />
+          <ReservationFilters v-model:search-query="searchQuery" v-model:selected-status="selectedStatus" v-model:selected-payment-status="selectedPaymentStatus" />
         </div>
 
         <div v-if="loading" class="space-y-3 p-5" aria-label="Loading reservations" aria-live="polite">
           <div v-for="row in 5" :key="row" class="h-12 animate-pulse rounded-lg bg-[#F2F6F2]" />
+        </div>
+        <div v-else-if="loadError" role="alert" class="px-5 py-14 text-center text-sm text-[#B45353]">
+          {{ loadError }}
         </div>
         <div v-else-if="reservations.length === 0" class="px-5 py-14 text-center">
           <CalendarDays :size="30" class="mx-auto text-[#9BAAA0]" /><h3 class="mt-3 text-sm font-semibold text-[#183B30]">No reservations yet</h3><p class="mt-1 text-sm text-[#6B7280]">Reservations will appear here when they are added.</p>
@@ -132,7 +173,7 @@ function cancelReservation(reservation: Reservation): void {
           <SearchX :size="30" class="mx-auto text-[#9BAAA0]" /><h3 class="mt-3 text-sm font-semibold text-[#183B30]">No matching reservations</h3><p class="mt-1 text-sm text-[#6B7280]">Try changing your search or status filter.</p>
         </div>
         <template v-else>
-          <ReservationTable :reservations="paginatedReservations" @view="viewReservation" @edit="editReservation" @cancel="cancelReservation" />
+          <ReservationTable :reservations="paginatedReservations" @view="viewReservation" @edit="editReservation" @cancel="requestAction($event, 'cancel')" @delete="requestAction($event, 'delete')" />
           <footer class="flex flex-col gap-3 border-t border-[#E7EEE7] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#6B7280]">
               <span>Showing <strong class="font-semibold text-[#183B30]">{{ firstVisible }}–{{ lastVisible }}</strong> of <strong class="font-semibold text-[#183B30]">{{ filteredReservations.length }}</strong></span>
@@ -147,5 +188,15 @@ function cancelReservation(reservation: Reservation): void {
         </template>
       </section>
     </div>
+    <ReservationConfirmDialog
+      :open="Boolean(actionTarget)"
+      :busy="actionBusy"
+      :title="actionKind === 'cancel' ? 'Cancel this reservation?' : 'Delete this reservation?'"
+      :message="actionKind === 'cancel' ? `Cancel #RES-${String(actionTarget?.id ?? '').padStart(4, '0')} for ${actionTarget?.guestName}? The 30% deposit is non-refundable; payment history will be preserved.` : `Permanently delete #RES-${String(actionTarget?.id ?? '').padStart(4, '0')}? This is only allowed when no payment records exist.`"
+      :confirm-label="actionKind === 'cancel' ? 'Cancel reservation' : 'Delete reservation'"
+      :cancel-label="actionKind === 'cancel' ? 'Keep reservation' : 'Keep reservation'"
+      @cancel="closeAction"
+      @confirm="confirmAction"
+    />
   </section>
 </template>

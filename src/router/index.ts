@@ -24,6 +24,7 @@ import RoomDetailView from "../views/admin/rooms/RoomDetailView.vue";
 import CreateReservation from "../components/reservation/CreateReservation.vue";
 import ReservationDetail from "../components/reservation/ReservationDetail.vue";
 import EditReservation from "../components/reservation/EditReservation.vue";
+import ReservationPayment from "../components/reservation/ReservationPayment.vue";
 const routes=[
     {
         path:'/',
@@ -132,6 +133,12 @@ const routes=[
             {
                 path:'reservation/:id',
                 component:ReservationDetail
+            },
+            {
+                path:'reservations/:id/payment',
+                name:'reservation-payment',
+                component:ReservationPayment,
+                props:true,
             },
             {
                 path:'reservation/:id/edit',
