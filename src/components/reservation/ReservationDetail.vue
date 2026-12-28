@@ -7,150 +7,217 @@ import {
   CalendarDays,
   ClipboardList,
   CreditCard,
+  Info,
   Pencil,
-  Trash2,
+  RefreshCw,
   UserRound,
 } from 'lucide-vue-next';
-import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { reservationService } from '../../services/reservationService';
+import { RouterLink, useRoute } from 'vue-router';
+import { useReservationStore, type ToastVariant } from '../../stores/reservationStore';
+import { ApiRequestError } from '../../services/apiError';
 import { roomService } from '../../services/roomService';
 import { roomTypeService } from '../../services/roomTypeService';
-import type { Reservation } from '../../types/reservation';
+import type { PaymentMethod } from '../../types/payment';
+import {
+  formatCurrency,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  formatPaymentMethod,
+  formatPaymentType,
+  getDisplayReservationCode,
+} from '../../utils/reservationFormat';
 import ReservationConfirmDialog from './ReservationConfirmDialog.vue';
 import ReservationStatus from './ReservationStatus.vue';
+import PaymentStatusBadge from './PaymentStatusBadge.vue';
 import ReservationToast from './ReservationToast.vue';
 
 const route = useRoute();
-const router = useRouter();
-const reservation = ref<Reservation | null>(null);
+const store = useReservationStore();
+
+const reservation = computed(() => store.currentReservation);
 const roomImageUrl = ref('');
-const loading = ref(true);
-const loadError = ref('');
-const confirmationOpen = ref(false);
-const deleteConfirmationOpen = ref(false);
-const toast = ref('');
-const actionBusy = ref(false);
-const paymentModal = ref<'deposit' | 'remaining' | null>(null);
-const paymentMethod = ref<'cash' | 'bank_transfer'>('cash');
-const transactionReference = ref('');
+const cancelDialogOpen = ref(false);
+const cancelBusy = ref(false);
 const actionError = ref('');
 
-const nights = computed(() => {
-  if (!reservation.value) return 0;
+const paymentModal = ref<'deposit' | 'remaining' | null>(null);
+const paymentConfirmOpen = ref(false);
+const paymentMethod = ref<PaymentMethod>('cash');
+const transactionReference = ref('');
+const paymentError = ref('');
+const paymentFieldErrors = ref<Record<string, string[]>>({});
 
+const toastMessage = ref('');
+const toastVariant = ref<ToastVariant>('success');
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showToast(message: string, variant: ToastVariant = 'success'): void {
+  toastMessage.value = message;
+  toastVariant.value = variant;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastMessage.value = '';
+  }, 4500);
+}
+
+const reservationCode = computed(() =>
+  getDisplayReservationCode(reservation.value?.reservationCode, reservation.value?.id)
+);
+
+const nights = computed(() => {
+  if (!reservation.value?.checkIn || !reservation.value?.checkOut) return 0;
   const checkIn = Date.parse(`${reservation.value.checkIn}T00:00:00Z`);
   const checkOut = Date.parse(`${reservation.value.checkOut}T00:00:00Z`);
+  if (Number.isNaN(checkIn) || Number.isNaN(checkOut)) return 0;
   return Math.max(0, Math.round((checkOut - checkIn) / 86_400_000));
 });
 
-const nightlyRate = computed(() => {
-  if (reservation.value?.nightlyRate) return reservation.value.nightlyRate;
-  return nights.value ? (reservation.value?.totalPrice ?? 0) / nights.value : 0;
+const canModify = computed(
+  () =>
+    Boolean(reservation.value) &&
+    !reservation.value!.rawStatus &&
+    (reservation.value!.status === 'pending' || reservation.value!.status === 'confirmed')
+);
+
+const canPayDeposit = computed(
+  () =>
+    canModify.value &&
+    (reservation.value?.depositDue ?? 0) > 0
+);
+
+const canPayRemaining = computed(
+  () =>
+    Boolean(reservation.value) &&
+    !reservation.value!.rawStatus &&
+    reservation.value!.status === 'confirmed' &&
+    reservation.value!.depositDue <= 0 &&
+    reservation.value!.remainingAmount > 0
+);
+
+const paymentModalAmount = computed(() => {
+  if (!reservation.value) return 0;
+  return paymentModal.value === 'deposit'
+    ? reservation.value.depositDue
+    : reservation.value.remainingAmount;
 });
-const depositPaid = computed(() => reservation.value?.payments?.filter((payment) => payment.type.toLowerCase().includes('deposit')).reduce((sum, payment) => sum + payment.amount, 0) ?? 0);
+
+const paymentConfirmMessage = computed(() => {
+  if (!reservation.value || !paymentModal.value) return '';
+  const methodLabel = formatPaymentMethod(paymentMethod.value);
+  const amountLabel = formatCurrency(paymentModalAmount.value);
+  const refNote = transactionReference.value.trim()
+    ? ` (Ref: ${transactionReference.value.trim()})`
+    : '';
+  if (paymentModal.value === 'deposit') {
+    return `Record the 30% deposit payment of ${amountLabel} via ${methodLabel}${refNote} for ${reservationCode.value}? The server will apply deposit_due and update the reservation and payment statuses.`;
+  }
+  return `Record the remaining payment of ${amountLabel} via ${methodLabel}${refNote} for ${reservationCode.value}? This records payment only — it does NOT perform guest check-in and reservation status will remain confirmed.`;
+});
 
 onMounted(async () => {
+  const flash = store.consumeFlashToast();
+  if (flash) showToast(flash.message, flash.variant);
   await refreshReservation();
 });
-
-async function refreshReservation(): Promise<void> {
-  try {
-    reservation.value = await reservationService.getById(route.params.id);
-    roomImageUrl.value = '';
-    if (reservation.value.roomId) {
-      try {
-        const room = await roomService.getById(reservation.value.roomId);
-        if (room) {
-          const roomType = await roomTypeService.getById(room.roomTypeId);
-          roomImageUrl.value = roomType.imageUrl;
-        }
-      } catch {
-        // Keep the room image placeholder when related image data is unavailable.
-      }
-    }
-    loadError.value = '';
-  } catch (error) {
-    loadError.value = error instanceof Error ? error.message : 'Could not load this reservation.';
-  } finally {
-    loading.value = false;
-  }
-}
-
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 onUnmounted(() => {
   if (toastTimer) clearTimeout(toastTimer);
 });
 
-function formatDate(value: string): string {
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? new Date(`${value}T00:00:00`)
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Date unavailable';
-
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+async function refreshReservation(): Promise<void> {
+  const loaded = await store.fetchReservationById(route.params.id);
+  roomImageUrl.value = '';
+  if (loaded?.roomId) {
+    try {
+      const room = await roomService.getById(loaded.roomId);
+      if (room?.roomTypeId) {
+        const roomType = await roomTypeService.getById(room.roomTypeId);
+        roomImageUrl.value = roomType.imageUrl;
+      }
+    } catch {
+      // Keep placeholder when room image metadata is unavailable.
+    }
+  }
 }
 
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(value);
+function openPaymentModal(kind: 'deposit' | 'remaining'): void {
+  if (kind === 'deposit' && !canPayDeposit.value) return;
+  if (kind === 'remaining' && !canPayRemaining.value) return;
+  paymentModal.value = kind;
+  paymentMethod.value = 'cash';
+  transactionReference.value = '';
+  paymentError.value = '';
+  paymentFieldErrors.value = {};
+  paymentConfirmOpen.value = false;
+}
+
+function closePaymentModal(): void {
+  if (store.paymentSubmitting) return;
+  paymentConfirmOpen.value = false;
+  paymentModal.value = null;
+  paymentError.value = '';
+  paymentFieldErrors.value = {};
+}
+
+function requestPaymentConfirmation(): void {
+  if (!reservation.value || !paymentModal.value || store.paymentSubmitting) return;
+  paymentError.value = '';
+  paymentFieldErrors.value = {};
+  paymentConfirmOpen.value = true;
+}
+
+async function confirmPayment(): Promise<void> {
+  if (!reservation.value || !paymentModal.value || store.paymentSubmitting) return;
+  paymentError.value = '';
+  paymentFieldErrors.value = {};
+
+  try {
+    const result =
+      paymentModal.value === 'deposit'
+        ? await store.recordDepositPayment(
+            reservation.value.id,
+            paymentMethod.value,
+            transactionReference.value
+          )
+        : await store.recordRemainingPayment(
+            reservation.value.id,
+            paymentMethod.value,
+            transactionReference.value
+          );
+
+    paymentConfirmOpen.value = false;
+    paymentModal.value = null;
+    transactionReference.value = '';
+    showToast(result.message, 'success');
+  } catch (error) {
+    paymentConfirmOpen.value = false;
+    if (error instanceof ApiRequestError) {
+      paymentError.value = error.message;
+      paymentFieldErrors.value = error.validationErrors;
+    } else {
+      paymentError.value =
+        error instanceof Error ? error.message : 'Could not record the payment.';
+    }
+    showToast(paymentError.value, 'error');
+  }
 }
 
 async function confirmCancellation(): Promise<void> {
-  if (!reservation.value) return;
-  actionBusy.value = true;
+  if (!reservation.value || cancelBusy.value) return;
+  cancelBusy.value = true;
   actionError.value = '';
   try {
-    await reservationService.cancel(reservation.value.id);
-    confirmationOpen.value = false;
-    toast.value = 'Reservation cancelled successfully.';
+    await store.cancelReservation(reservation.value.id);
+    cancelDialogOpen.value = false;
     await refreshReservation();
+    showToast('Reservation cancelled. Existing payment history is preserved.', 'success');
   } catch (error) {
-    actionError.value = error instanceof Error ? error.message : 'Could not cancel this reservation.';
-  } finally { actionBusy.value = false; }
-  if (toastTimer) clearTimeout(toastTimer);
-  if (toast.value) toastTimer = setTimeout(() => { toast.value = ''; }, 4000);
-}
-
-async function recordPayment(): Promise<void> {
-  if (!reservation.value || actionBusy.value) return;
-  actionBusy.value = true;
-  actionError.value = '';
-  try {
-    if (paymentModal.value === 'deposit') {
-      await reservationService.recordDeposit(reservation.value.id, paymentMethod.value, transactionReference.value);
-      toast.value = 'Deposit payment recorded.';
-    } else {
-      await reservationService.recordRemainingPayment(reservation.value.id, paymentMethod.value, transactionReference.value);
-      toast.value = 'Remaining payment recorded.';
-    }
-    paymentModal.value = null;
-    transactionReference.value = '';
-    await refreshReservation();
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.value = ''; }, 4000);
-  } catch (error) {
-    actionError.value = error instanceof Error ? error.message : 'Could not record the payment.';
-  } finally { actionBusy.value = false; }
-}
-
-async function deleteReservation(): Promise<void> {
-  if (!reservation.value || reservation.value.payments?.length) return;
-  actionBusy.value = true;
-  try {
-    await reservationService.delete(reservation.value.id);
-    deleteConfirmationOpen.value = false;
-    await router.replace('/admin/reservation');
-  } catch (error) {
-    actionError.value = error instanceof Error ? error.message : 'Could not delete this reservation.';
-  } finally { actionBusy.value = false; }
+    actionError.value =
+      error instanceof Error ? error.message : 'Could not cancel this reservation.';
+    showToast(actionError.value, 'error');
+  } finally {
+    cancelBusy.value = false;
+  }
 }
 </script>
 
@@ -169,27 +236,50 @@ async function deleteReservation(): Promise<void> {
         <span class="font-medium text-[#426451]">Reservation Details</span>
       </nav>
 
-      <header class="flex items-start justify-between gap-4">
+      <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#56806A]">Reservation management</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">Reservation Details</h1>
-          <p class="mt-1 text-sm text-[#6B7280]">Review the guest, stay, room, and payment information.</p>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#56806A]">
+            Reservation management
+          </p>
+          <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">
+            Reservation Details
+          </h1>
+          <p class="mt-1 text-sm text-[#6B7280]">
+            Review guest, stay, room, payment summary, and payment history.
+          </p>
         </div>
         <RouterLink
           to="/admin/reservation"
-          class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold hover:bg-[#F4F8F1]"
+          class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold transition hover:bg-[#F4F8F1] sm:w-auto"
         >
           <ArrowLeft :size="16" />
           Back to Reservations
         </RouterLink>
       </header>
 
-      <div v-if="loading" class="rounded-xl border border-[#E3EBE5] bg-white p-8 text-center text-sm text-[#6B7280]" aria-live="polite">
+      <div
+        v-if="store.loadingDetail"
+        class="rounded-xl border border-[#E3EBE5] bg-white p-8 text-center text-sm text-[#6B7280]"
+        aria-live="polite"
+      >
         Loading reservation details...
       </div>
-      <div v-else-if="loadError" class="rounded-xl border border-[#FECACA] bg-white p-8 text-center text-sm text-[#991B1B]" role="alert">
-        {{ loadError }}
+
+      <div
+        v-else-if="store.detailError"
+        class="rounded-xl border border-[#FECACA] bg-white p-8 text-center"
+        role="alert"
+      >
+        <p class="text-sm font-medium text-[#991B1B]">{{ store.detailError }}</p>
+        <button
+          type="button"
+          class="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-4 py-2 text-sm font-medium text-[#183B30] hover:bg-[#F4F8F1]"
+          @click="refreshReservation"
+        >
+          <RefreshCw :size="15" /> Try again
+        </button>
       </div>
+
       <div
         v-else-if="!reservation"
         class="rounded-xl border border-dashed border-[#DCE6DC] bg-white px-5 py-14 text-center shadow-sm"
@@ -197,7 +287,7 @@ async function deleteReservation(): Promise<void> {
         <ClipboardList :size="32" class="mx-auto text-[#9BAAA0]" />
         <h2 class="mt-3 text-base font-semibold">Reservation not found</h2>
         <p class="mt-1 text-sm text-[#6B7280]">
-          It may have been removed or the link may be incorrect.
+          It may not exist or the link may be incorrect.
         </p>
         <RouterLink
           to="/admin/reservation"
@@ -208,6 +298,7 @@ async function deleteReservation(): Promise<void> {
       </div>
 
       <template v-else>
+        <!-- Header card with code, separated statuses, and actions -->
         <section class="rounded-xl border border-[#E3EBE5] bg-white p-4 shadow-[0_4px_16px_rgba(24,59,48,0.035)] sm:p-6">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -215,45 +306,77 @@ async function deleteReservation(): Promise<void> {
                 Reservation Code
               </p>
               <p class="mt-1 font-mono text-xl font-semibold text-[#174A3A]">
-                {{ reservation.reservationCode || `RES-${String(reservation.id).padStart(4, '0')}` }}
+                {{ reservationCode }}
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-              <ReservationStatus :status="reservation.status" />
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs text-[#88948D]">Reservation:</span>
+                <ReservationStatus
+                  :status="reservation.status"
+                  :raw-status="reservation.rawStatus"
+                />
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs text-[#88948D]">Payment:</span>
+                <PaymentStatusBadge
+                  :status="reservation.paymentStatus"
+                  :raw-status="reservation.rawPaymentStatus"
+                />
+              </div>
               <span v-if="reservation.createdAt" class="text-xs text-[#6B7280]">
-                Created {{ formatDate(reservation.createdAt) }}
+                Created {{ formatDisplayDate(reservation.createdAt, 'long') }}
               </span>
             </div>
           </div>
 
           <div class="mt-5 flex w-full flex-wrap justify-end gap-2 border-t border-[#E7EEE7] pt-4">
-            <RouterLink
-              v-if="['Pending', 'Confirmed'].includes(reservation.status)"
-              :to="`/admin/reservation/${reservation.id}/edit`"
-              aria-label="Edit reservation"
-              title="Edit reservation"
-              class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#174A3A] text-white hover:bg-[#103F31] focus:outline-none focus:ring-2 focus:ring-[#174A3A]/30 focus:ring-offset-2"
+            <button
+              v-if="canPayDeposit"
+              type="button"
+              :disabled="store.paymentSubmitting"
+              class="inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#103F31] disabled:cursor-not-allowed disabled:opacity-60"
+              @click="openPaymentModal('deposit')"
             >
-              <Pencil :size="17" />
+              <CreditCard :size="16" />
+              Record Deposit (30%)
+            </button>
+            <button
+              v-if="canPayRemaining"
+              type="button"
+              :disabled="store.paymentSubmitting"
+              class="inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#103F31] disabled:cursor-not-allowed disabled:opacity-60"
+              @click="openPaymentModal('remaining')"
+            >
+              <CreditCard :size="16" />
+              Record Remaining (70%)
+            </button>
+            <RouterLink
+              v-if="canModify"
+              :to="`/admin/reservation/${reservation.id}/edit`"
+              class="inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2 text-sm font-medium text-[#183B30] transition hover:bg-[#F4F8F1]"
+            >
+              <Pencil :size="15" />
+              Edit
             </RouterLink>
             <button
-              v-if="['Pending', 'Confirmed'].includes(reservation.status)"
+              v-if="canModify"
               type="button"
-              aria-label="Cancel reservation"
-              title="Cancel reservation"
-              :disabled="reservation.status === 'Cancelled'"
-              class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#FECACA] bg-white text-[#B42323] hover:bg-[#FEF2F2] focus:outline-none focus:ring-2 focus:ring-[#B42323]/20 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              @click="confirmationOpen = true"
+              :disabled="cancelBusy"
+              class="inline-flex items-center gap-2 rounded-lg border border-[#FECACA] bg-white px-3.5 py-2 text-sm font-medium text-[#B42323] transition hover:bg-[#FEF2F2] disabled:cursor-not-allowed disabled:opacity-50"
+              @click="cancelDialogOpen = true"
             >
-              <Ban :size="17" />
+              <Ban :size="15" />
+              Cancel
             </button>
-            <button v-if="['Pending', 'Confirmed'].includes(reservation.status) && (reservation.depositDue ?? 0) > 0" type="button" aria-label="Record deposit payment" title="Record deposit payment" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DCE6DC] bg-white text-[#174A3A] hover:bg-[#F4F8F1]" @click="paymentModal = 'deposit'"><CreditCard :size="17" /></button>
-            <button v-if="reservation.status === 'Confirmed' && (reservation.depositDue ?? 0) <= 0 && (reservation.remainingAmount ?? 0) > 0" type="button" aria-label="Record remaining payment" title="Record remaining payment" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DCE6DC] bg-white text-[#174A3A] hover:bg-[#F4F8F1]" @click="paymentModal = 'remaining'"><CreditCard :size="17" /></button>
-            <button v-if="!reservation.payments?.length" type="button" aria-label="Delete reservation" title="Delete reservation" :disabled="actionBusy" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#FECACA] bg-white text-[#B42323] hover:bg-[#FEF2F2] disabled:opacity-50" @click="deleteConfirmationOpen = true"><Trash2 :size="17" /></button>
           </div>
-          <p v-if="actionError" role="alert" class="mt-3 text-right text-sm text-[#991B1B]">{{ actionError }}</p>
+
+          <p v-if="actionError" role="alert" class="mt-3 text-right text-sm text-[#991B1B]">
+            {{ actionError }}
+          </p>
         </section>
 
+        <!-- A. Reservation Information, B. Room Information, C. Payment Summary -->
         <div class="grid gap-5 md:grid-cols-2">
           <section class="rounded-xl border border-[#E3EBE5] bg-white p-5 shadow-[0_4px_16px_rgba(24,59,48,0.035)]">
             <div class="flex items-center gap-2">
@@ -262,16 +385,16 @@ async function deleteReservation(): Promise<void> {
             </div>
             <dl class="mt-4 space-y-3 text-sm">
               <div>
-                <dt class="text-xs text-[#88948D]">Full name</dt>
+                <dt class="text-xs text-[#88948D]">Guest Name</dt>
                 <dd class="mt-0.5 font-medium">{{ reservation.guestName }}</dd>
               </div>
               <div>
-                <dt class="text-xs text-[#88948D]">Email</dt>
-                <dd class="mt-0.5 break-all font-medium">{{ reservation.email }}</dd>
+                <dt class="text-xs text-[#88948D]">Guest Email</dt>
+                <dd class="mt-0.5 break-all font-medium">{{ reservation.email || '—' }}</dd>
               </div>
               <div>
-                <dt class="text-xs text-[#88948D]">Phone number</dt>
-                <dd class="mt-0.5 font-medium">{{ reservation.phone }}</dd>
+                <dt class="text-xs text-[#88948D]">Guest Phone</dt>
+                <dd class="mt-0.5 font-medium">{{ reservation.phone || '—' }}</dd>
               </div>
             </dl>
           </section>
@@ -283,22 +406,21 @@ async function deleteReservation(): Promise<void> {
             </div>
             <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
               <div>
-                <dt class="text-xs text-[#88948D]">Check-in</dt>
-                <dd class="mt-0.5 font-medium">{{ formatDate(reservation.checkIn) }}</dd>
+                <dt class="text-xs text-[#88948D]">Check-in Date</dt>
+                <dd class="mt-0.5 font-medium">{{ formatDisplayDate(reservation.checkIn, 'long') }}</dd>
               </div>
               <div>
-                <dt class="text-xs text-[#88948D]">Check-out</dt>
-                <dd class="mt-0.5 font-medium">{{ formatDate(reservation.checkOut) }}</dd>
+                <dt class="text-xs text-[#88948D]">Check-out Date</dt>
+                <dd class="mt-0.5 font-medium">{{ formatDisplayDate(reservation.checkOut, 'long') }}</dd>
               </div>
               <div>
-                <dt class="text-xs text-[#88948D]">Number of nights</dt>
+                <dt class="text-xs text-[#88948D]">Nights</dt>
                 <dd class="mt-0.5 font-medium">{{ nights }}</dd>
               </div>
               <div>
-                <dt class="text-xs text-[#88948D]">Adults / children</dt>
+                <dt class="text-xs text-[#88948D]">Guests</dt>
                 <dd class="mt-0.5 font-medium">
-                  {{ reservation.adults ?? 1 }} adults ·
-                  {{ reservation.children ?? 0 }} children
+                  {{ reservation.adults }} adults · {{ reservation.children }} children
                 </dd>
               </div>
             </dl>
@@ -330,12 +452,18 @@ async function deleteReservation(): Promise<void> {
               </div>
               <dl class="grid gap-3 text-sm">
                 <div>
-                  <dt class="text-xs text-[#88948D]">Room number</dt>
-                  <dd class="mt-0.5 font-medium">{{ reservation.roomNumber }}</dd>
+                  <dt class="text-xs text-[#88948D]">Room Details</dt>
+                  <dd class="mt-0.5 font-medium">Room {{ reservation.roomNumber }}</dd>
                 </div>
                 <div>
-                  <dt class="text-xs text-[#88948D]">Room type</dt>
+                  <dt class="text-xs text-[#88948D]">Room Type</dt>
                   <dd class="mt-0.5 font-medium">{{ reservation.roomType }}</dd>
+                </div>
+                <div v-if="reservation.nightlyRate !== undefined && reservation.nightlyRate > 0">
+                  <dt class="text-xs text-[#88948D]">Base Nightly Rate</dt>
+                  <dd class="mt-0.5 font-medium tabular-nums">
+                    {{ formatCurrency(reservation.nightlyRate) }}
+                  </dd>
                 </div>
               </dl>
             </div>
@@ -344,62 +472,258 @@ async function deleteReservation(): Promise<void> {
           <section class="rounded-xl border border-[#E3EBE5] bg-white p-5 shadow-[0_4px_16px_rgba(24,59,48,0.035)]">
             <div class="flex items-center gap-2">
               <CreditCard :size="18" class="text-[#24634B]" />
-              <h2 class="font-semibold">Payment Information</h2>
+              <h2 class="font-semibold">Payment Summary</h2>
             </div>
             <dl class="mt-4 space-y-3 text-sm">
               <div class="flex justify-between gap-3">
-                <dt class="text-[#6B7280]">Nightly rate</dt>
-                <dd class="font-medium">{{ formatPrice(nightlyRate) }}</dd>
-              </div>
-              <div class="flex justify-between gap-3 border-t border-[#E7EEE7] pt-3">
-                <dt class="text-[#6B7280]">Total price</dt>
-                <dd class="font-semibold text-[#174A3A]">
-                  {{ formatPrice(reservation.totalPrice) }}
+                <dt class="text-[#6B7280]">Total Price</dt>
+                <dd class="font-semibold tabular-nums text-[#174A3A]">
+                  {{ formatCurrency(reservation.totalPrice) }}
                 </dd>
               </div>
-              <div class="flex justify-between gap-3"><dt class="text-[#6B7280]">Deposit amount</dt><dd class="font-medium">{{ formatPrice(reservation.depositAmount ?? 0) }}</dd></div>
-              <div class="flex justify-between gap-3"><dt class="text-[#6B7280]">Deposit due</dt><dd class="font-medium">{{ formatPrice(reservation.depositDue ?? 0) }}</dd></div>
-              <div class="flex justify-between gap-3"><dt class="text-[#6B7280]">Remaining amount</dt><dd class="font-medium">{{ formatPrice(reservation.remainingAmount ?? 0) }}</dd></div>
-              <div class="flex justify-between gap-3 border-t border-[#E7EEE7] pt-3"><dt class="text-[#6B7280]">Payment status</dt><dd class="font-semibold">{{ reservation.paymentStatus || 'Unknown' }}</dd></div>
+              <div class="flex justify-between gap-3">
+                <dt class="text-[#6B7280]">Deposit Amount</dt>
+                <dd class="font-medium tabular-nums">
+                  {{ formatCurrency(reservation.depositAmount) }}
+                </dd>
+              </div>
+              <div class="flex justify-between gap-3">
+                <dt class="text-[#6B7280]">Deposit Due</dt>
+                <dd class="font-medium tabular-nums">
+                  {{ formatCurrency(reservation.depositDue) }}
+                </dd>
+              </div>
+              <div class="flex justify-between gap-3">
+                <dt class="text-[#6B7280]">Remaining Amount</dt>
+                <dd class="font-medium tabular-nums">
+                  {{ formatCurrency(reservation.remainingAmount) }}
+                </dd>
+              </div>
+              <div class="flex items-center justify-between gap-3 border-t border-[#E7EEE7] pt-3">
+                <dt class="text-[#6B7280]">Payment Status</dt>
+                <dd>
+                  <PaymentStatusBadge
+                    :status="reservation.paymentStatus"
+                    :raw-status="reservation.rawPaymentStatus"
+                  />
+                </dd>
+              </div>
             </dl>
           </section>
 
           <section class="rounded-xl border border-[#E3EBE5] bg-white p-5 shadow-[0_4px_16px_rgba(24,59,48,0.035)] md:col-span-2">
             <h2 class="font-semibold">Special Requests</h2>
             <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#6B7280]">
-              {{ reservation.specialRequests?.trim() || 'No special requests' }}
+              {{ reservation.specialRequests.trim() || 'No special requests' }}
             </p>
           </section>
         </div>
 
+        <!-- D. Payment History -->
         <section class="rounded-xl border border-[#E3EBE5] bg-white p-5 shadow-[0_4px_16px_rgba(24,59,48,0.035)]">
-          <div class="flex items-center justify-between"><h2 class="font-semibold">Payment History</h2><span class="text-xs text-[#6B7280]">{{ reservation.payments?.length ?? 0 }} records</span></div>
-          <div v-if="!reservation.payments?.length" class="mt-4 rounded-lg bg-[#F8FAF7] p-4 text-sm text-[#6B7280]">No payment records yet.</div>
-          <div v-else class="mt-4 overflow-x-auto"><table class="w-full min-w-[760px] text-left text-sm"><thead class="text-xs text-[#88948D]"><tr><th class="py-2">Type</th><th>Amount</th><th>Method</th><th>Reference</th><th>Date</th><th>Recorded by</th></tr></thead><tbody class="divide-y divide-[#EEF2EE]"><tr v-for="(payment, index) in reservation.payments" :key="`${payment.paidAt}-${index}`"><td class="py-3">{{ payment.type }}</td><td>{{ formatPrice(payment.amount) }}</td><td>{{ payment.method || '—' }}</td><td>{{ payment.transactionReference || '—' }}</td><td>{{ payment.paidAt ? new Date(payment.paidAt).toLocaleString() : '—' }}</td><td>{{ payment.adminName || '—' }}</td></tr></tbody></table></div>
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold">Payment History</h2>
+            <span class="text-xs text-[#6B7280]">
+              {{ reservation.payments.length }}
+              {{ reservation.payments.length === 1 ? 'record' : 'records' }}
+            </span>
+          </div>
+          <div
+            v-if="!reservation.payments.length"
+            class="mt-4 rounded-lg bg-[#F8FAF7] p-4 text-sm text-[#6B7280]"
+          >
+            No payment records yet.
+          </div>
+          <div v-else class="mt-4 overflow-x-auto">
+            <table class="w-full min-w-[760px] text-left text-sm">
+              <thead class="border-b border-[#EEF2EE] text-[11px] font-semibold uppercase tracking-wide text-[#88948D]">
+                <tr>
+                  <th class="py-2.5 pr-4">Payment Type</th>
+                  <th class="py-2.5 pr-4">Amount</th>
+                  <th class="py-2.5 pr-4">Payment Method</th>
+                  <th class="py-2.5 pr-4">Transaction Reference</th>
+                  <th class="py-2.5 pr-4">Payment Date</th>
+                  <th class="py-2.5">Recorded By</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#EEF2EE]">
+                <tr
+                  v-for="(payment, index) in reservation.payments"
+                  :key="payment.id ?? `${payment.paidAt}-${index}`"
+                >
+                  <td class="py-3 pr-4 font-medium text-[#183B30]">
+                    {{ formatPaymentType(payment.type) }}
+                  </td>
+                  <td class="py-3 pr-4 font-medium tabular-nums">
+                    {{ formatCurrency(payment.amount) }}
+                  </td>
+                  <td class="py-3 pr-4 text-[#6B7280]">
+                    {{ formatPaymentMethod(payment.method) }}
+                  </td>
+                  <td class="py-3 pr-4 font-mono text-xs text-[#6B7280]">
+                    {{ payment.transactionReference || '—' }}
+                  </td>
+                  <td class="py-3 pr-4 whitespace-nowrap text-[#6B7280]">
+                    {{ formatDisplayDateTime(payment.paidAt) }}
+                  </td>
+                  <td class="py-3 text-[#6B7280]">
+                    {{ payment.adminName || '—' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
       </template>
     </div>
 
+    <!-- Cancel confirmation dialog -->
     <ReservationConfirmDialog
-      :open="confirmationOpen"
-      :busy="actionBusy"
+      :open="cancelDialogOpen"
+      :busy="cancelBusy"
       title="Cancel this reservation?"
-      :message="`Cancel ${reservation?.reservationCode || `RES-${String(reservation?.id ?? '').padStart(4, '0')}`} for ${reservation?.guestName}? Deposit paid: ${formatPrice(depositPaid)}. The 30% deposit is non-refundable; payment history will be preserved.`"
-      @cancel="confirmationOpen = false"
+      :message="`Cancel ${reservationCode} for ${reservation?.guestName}? Its reservation status will change to cancelled, and existing payment history will be preserved.`"
+      confirm-label="Cancel reservation"
+      cancel-label="Keep reservation"
+      variant="danger"
+      @cancel="cancelDialogOpen = false"
       @confirm="confirmCancellation"
     />
-    <ReservationConfirmDialog :open="deleteConfirmationOpen" :busy="actionBusy" title="Delete this reservation?" message="This action cannot be undone. Reservations with payment records cannot be deleted." confirm-label="Delete reservation" cancel-label="Keep reservation" @cancel="deleteConfirmationOpen = false" @confirm="deleteReservation" />
+
+    <!-- Payment method entry modal -->
     <Teleport to="body">
-      <div v-if="paymentModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3D2E]/50 p-4" role="dialog" aria-modal="true" aria-labelledby="payment-dialog-title">
-        <form class="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl" @submit.prevent="recordPayment">
-          <div><h2 id="payment-dialog-title" class="text-lg font-semibold">{{ paymentModal === 'deposit' ? 'Record Deposit Payment' : 'Record Remaining Payment' }}</h2><p class="mt-1 text-sm text-[#6B7280]">{{ reservation?.id ? `#RES-${String(reservation.id).padStart(4, '0')}` : '' }} · {{ formatPrice(paymentModal === 'deposit' ? (reservation?.depositDue ?? 0) : (reservation?.remainingAmount ?? 0)) }}</p></div>
-          <label class="block text-sm font-medium">Payment method<select v-model="paymentMethod" class="mt-1 block w-full rounded-lg border border-[#DCE6DC] bg-white p-2.5"><option value="cash">Cash</option><option value="bank_transfer">Bank Transfer</option></select></label>
-          <label class="block text-sm font-medium">Transaction reference <span class="font-normal text-[#6B7280]">(optional)</span><input v-model="transactionReference" maxlength="255" class="mt-1 block w-full rounded-lg border border-[#DCE6DC] p-2.5" /></label>
-          <p v-if="actionError" role="alert" class="text-sm text-[#991B1B]">{{ actionError }}</p>
-          <div class="flex justify-end gap-2"><button type="button" :disabled="actionBusy" class="rounded-lg border border-[#DCE6DC] px-4 py-2 text-sm" @click="paymentModal = null">Close</button><button type="submit" :disabled="actionBusy" class="rounded-lg bg-[#174A3A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{{ actionBusy ? 'Saving...' : 'Confirm payment' }}</button></div>
+      <div
+        v-if="paymentModal"
+        class="fixed inset-0 z-40 flex items-center justify-center bg-[#0F3D2E]/50 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="payment-dialog-title"
+        @click.self="closePaymentModal"
+      >
+        <form
+          class="w-full max-w-md space-y-4 rounded-2xl border border-[#DCE6DC] bg-white p-6 shadow-xl"
+          @submit.prevent="requestPaymentConfirmation"
+        >
+          <div>
+            <h2 id="payment-dialog-title" class="text-lg font-semibold text-[#183B30]">
+              {{
+                paymentModal === 'deposit'
+                  ? 'Record Deposit Payment (30%)'
+                  : 'Record Remaining Payment (70%)'
+              }}
+            </h2>
+            <p class="mt-1 text-sm text-[#6B7280]">
+              {{ reservationCode }} · Amount set by server:
+              <strong class="font-semibold text-[#174A3A]">
+                {{ formatCurrency(paymentModalAmount) }}
+              </strong>
+            </p>
+          </div>
+
+          <div
+            v-if="paymentModal === 'remaining'"
+            class="flex items-start gap-2 rounded-lg border border-[#DCE6DC] bg-[#F4F8F1] p-3 text-xs leading-5 text-[#426451]"
+          >
+            <Info :size="15" class="mt-0.5 shrink-0 text-[#24634B]" />
+            <span>
+              This records the remaining payment only. It does <strong>not</strong> perform guest check-in or change room status. Reservation status remains <strong>confirmed</strong>.
+            </span>
+          </div>
+
+          <div>
+            <label for="detail-payment-method" class="block text-sm font-medium text-[#183B30]">
+              Payment method
+            </label>
+            <select
+              id="detail-payment-method"
+              v-model="paymentMethod"
+              :disabled="store.paymentSubmitting"
+              class="mt-1.5 block w-full rounded-lg border border-[#DCE6DC] bg-white p-2.5 text-sm outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/10"
+            >
+              <option value="cash">Cash</option>
+              <option value="bank_transfer">Bank Transfer</option>
+            </select>
+            <p
+              v-if="paymentFieldErrors.payment_method?.length"
+              role="alert"
+              class="mt-1 text-xs text-[#B42323]"
+            >
+              {{ paymentFieldErrors.payment_method[0] }}
+            </p>
+          </div>
+
+          <div>
+            <label for="detail-transaction-ref" class="block text-sm font-medium text-[#183B30]">
+              Transaction reference
+              <span class="font-normal text-[#6B7280]">(optional)</span>
+            </label>
+            <input
+              id="detail-transaction-ref"
+              v-model="transactionReference"
+              :disabled="store.paymentSubmitting"
+              maxlength="255"
+              placeholder="e.g. CASH-001 or bank reference"
+              class="mt-1.5 block w-full rounded-lg border border-[#DCE6DC] bg-white p-2.5 text-sm outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/10"
+            />
+            <p
+              v-if="paymentFieldErrors.transaction_reference?.length"
+              role="alert"
+              class="mt-1 text-xs text-[#B42323]"
+            >
+              {{ paymentFieldErrors.transaction_reference[0] }}
+            </p>
+          </div>
+
+          <p
+            v-if="paymentError"
+            role="alert"
+            class="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#991B1B]"
+          >
+            {{ paymentError }}
+          </p>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              :disabled="store.paymentSubmitting"
+              class="rounded-lg border border-[#DCE6DC] px-4 py-2 text-sm font-medium text-[#183B30] hover:bg-[#F4F8F1] disabled:opacity-50"
+              @click="closePaymentModal"
+            >
+              Close
+            </button>
+            <button
+              type="submit"
+              :disabled="store.paymentSubmitting"
+              class="rounded-lg bg-[#174A3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#103F31] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Continue to Confirm
+            </button>
+          </div>
         </form>
       </div>
     </Teleport>
-    <ReservationToast :message="toast" @dismiss="toast = ''" />
+
+    <!-- Second-step confirmation dialog before submitting payment -->
+    <ReservationConfirmDialog
+      :open="paymentConfirmOpen"
+      :busy="store.paymentSubmitting"
+      :title="
+        paymentModal === 'deposit'
+          ? 'Confirm deposit payment?'
+          : 'Confirm remaining payment?'
+      "
+      :message="paymentConfirmMessage"
+      confirm-label="Confirm Payment"
+      cancel-label="Go Back"
+      variant="primary"
+      @cancel="paymentConfirmOpen = false"
+      @confirm="confirmPayment"
+    />
+
+    <ReservationToast
+      :message="toastMessage"
+      :variant="toastVariant"
+      @dismiss="toastMessage = ''"
+    />
   </section>
 </template>

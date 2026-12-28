@@ -10,14 +10,14 @@
 // export default api;
 import axios from "axios";
 
-// const DEFAULT_API_BASE_URL =
-//   "https://hotel-room-reservation-system-laravel.onrender.com/api";
+const DEFAULT_API_BASE_URL =
+  "https://hotel-room-reservation-system-laravel.onrender.com/api";
 
 // Use Vite's proxy during local development to avoid browser CORS issues.
-// Production uses the backend URL configured in the environment file.
+// Production uses VITE_API_BASE_URL (falling back to the configured backend URL).
 const baseURL = import.meta.env.DEV
   ? "/api"
-  : import.meta.env.VITE_API_BASE_URL;
+  : import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL;
 
 
 const api = axios.create({

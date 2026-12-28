@@ -1,257 +1,357 @@
-import axios from 'axios';
 import api from './api';
-import type { Reservation, ReservationPayment } from '../types/reservation';
-import type { ReservationInput } from '../composables/useReservations';
+import { ApiRequestError, asRecord, asText, toApiRequestError } from './apiError';
+import type {
+  CreateReservationPayload,
+  PaymentStatus,
+  Reservation,
+  ReservationFormValues,
+  ReservationListParams,
+  ReservationPageResult,
+  ReservationPaginationMeta,
+  ReservationPayment,
+  ReservationStatus,
+  UpdateReservationPayload,
+} from '../types/reservation';
 
-type ApiRecord = Record<string, unknown>;
+const RESERVATIONS_ENDPOINT = '/operations/reservations';
+const RESERVATION_LOOKUP_ENDPOINT =
+  import.meta.env.VITE_RESERVATION_LOOKUP_ENDPOINT ||
+  `${RESERVATIONS_ENDPOINT}/lookup`;
 
-interface ReservationPage {
-  data: unknown[];
-  last_page?: number;
-  total?: number;
-  per_page?: number;
-}
+const ALLOWED_RESERVATION_STATUSES: ReadonlySet<string> = new Set([
+  'pending',
+  'confirmed',
+  'cancelled',
+]);
 
-function asRecord(value: unknown): ApiRecord {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as ApiRecord
-    : {};
-}
+const ALLOWED_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
+  'unpaid',
+  'partially_paid',
+  'paid',
+]);
 
-function text(value: unknown, fallback = ''): string {
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : fallback;
-}
-
-function number(value: unknown, fallback = 0): number {
+function asNumber(value: unknown, fallback = 0): number {
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function reservationRecord(value: unknown): unknown {
+function asOptionalNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function normalizeDateOnly(value: unknown): string {
+  const raw = asText(value).trim();
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+  return match ? match[1] : raw;
+}
+
+function unwrapReservationRecord(value: unknown): unknown {
   const envelope = asRecord(value);
   const payload = envelope.data;
   if (payload === undefined) return value;
-  const nestedPayload = asRecord(payload).data;
-  return nestedPayload ?? payload;
+  const nested = asRecord(payload);
+  if (nested.reservation !== undefined) return nested.reservation;
+  if (nested.data !== undefined && !Array.isArray(nested.data)) return nested.data;
+  return payload;
 }
 
-function toApiPayload(input: ReservationInput, includeStatus = false): ApiRecord {
-  const roomId = Number(input.roomId);
-  if (!Number.isSafeInteger(roomId) || roomId <= 0) {
-    throw new Error('Choose a valid room before saving the reservation.');
-  }
+function normalizePayment(entry: unknown): ReservationPayment {
+  const payment = asRecord(entry);
+  const adminObj = asRecord(payment.admin);
+  const recordedByObj =
+    payment.recorded_by !== null && typeof payment.recorded_by === 'object'
+      ? asRecord(payment.recorded_by)
+      : {};
+  const recordedByText =
+    typeof payment.recorded_by === 'string' ? payment.recorded_by : '';
+
   return {
-    room_id: roomId,
-    guest_name: input.guestName,
-    guest_email: input.email,
-    guest_phone: input.phone || null,
-    check_in_date: input.checkIn,
-    check_out_date: input.checkOut,
-    adults: input.adults ?? 1,
-    children: input.children ?? 0,
-    special_requests: input.specialRequests || null,
-    ...(includeStatus && input.status !== 'Cancelled'
-      ? { status: input.status.toLowerCase() }
-      : {}),
-  };
-}
-
-function normalizeReservation(value: unknown): Reservation {
-  const item = asRecord(value);
-  if (item.id === undefined || item.id === null) {
-    throw new Error('The reservation response did not contain a reservation record.');
-  }
-  const room = asRecord(item.room);
-  const roomType = asRecord(room.room_type ?? room.roomType);
-  const rawStatus = text(item.status).toLowerCase();
-  const statusMap: Record<string, Reservation['status']> = {
-    confirmed: 'Confirmed', pending: 'Pending', cancelled: 'Cancelled',
-    checked_in: 'Checked In', checked_out: 'Checked Out',
-  };
-
-  if (!statusMap[rawStatus]) {
-    throw new Error(`Reservation ${text(item.id, 'record')} has an unsupported status.`);
-  }
-
-  const rawPayments = Array.isArray(item.payments) ? item.payments : [];
-  const payments: ReservationPayment[] = rawPayments.map((entry) => {
-    const payment = asRecord(entry);
-    const admin = asRecord(payment.admin ?? payment.recorded_by);
-    return {
-      type: text(payment.payment_type ?? payment.type, 'Payment'),
-      amount: number(payment.amount),
-      method: text(payment.payment_method ?? payment.method),
-      transactionReference: text(payment.transaction_reference),
-      paidAt: text(payment.paid_at ?? payment.created_at),
-      adminName: text(admin.name ?? payment.admin_name),
-    };
-  });
-  return {
-    id: number(item.id),
-    reservationCode: text(item.reservation_code, `RES-${String(item.id).padStart(4, '0')}`),
-    roomId: text(item.room_id ?? room.id),
-    guestName: text(item.guest_name, 'Unknown guest'),
-    email: text(item.guest_email),
-    phone: text(item.guest_phone),
-    roomNumber: text(room.room_number ?? room.number, text(item.room_id, '—')),
-    roomType: text(roomType.name, 'Room type unavailable'),
-    checkIn: text(item.check_in_date),
-    checkOut: text(item.check_out_date),
-    totalPrice: number(item.total_price),
-    status: statusMap[rawStatus],
-    paymentStatus: text(item.payment_status, 'unpaid').replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase()),
-    depositAmount: number(item.deposit_amount),
-    depositDue: number(item.deposit_due),
-    remainingAmount: number(item.remaining_amount),
-    payments,
-    adults: number(item.adults, 1),
-    children: number(item.children),
-    nightlyRate: number(roomType.base_nightly_rate),
-    specialRequests: text(item.special_requests),
-    createdAt: text(item.created_at),
-  };
-}
-
-function getPage(value: unknown): ReservationPage {
-  const envelope = asRecord(value);
-  const payload = asRecord(envelope.data);
-  if (!Array.isArray(payload.data)) {
-    throw new Error('The reservations response did not contain a reservation list.');
-  }
-  return {
-    data: payload.data,
-    last_page: number(
-      payload.last_page,
-      Math.max(1, Math.ceil(number(payload.total, payload.data.length) / number(payload.per_page, 10)))
+    id: asOptionalNumber(payment.id),
+    type: asText(payment.payment_type ?? payment.type, 'Payment'),
+    amount: asNumber(payment.amount),
+    method: asText(payment.payment_method ?? payment.method),
+    transactionReference: asText(payment.transaction_reference),
+    paidAt: asText(payment.paid_at ?? payment.created_at),
+    adminName: asText(
+      adminObj.name ?? recordedByObj.name ?? payment.admin_name ?? recordedByText
     ),
   };
 }
 
-function reservationRequestError(error: unknown): Error {
-  if (!axios.isAxiosError<unknown>(error)) {
-    return error instanceof Error ? error : new Error('Failed to load reservations.');
+export function normalizeReservation(value: unknown): Reservation {
+  const item = asRecord(value);
+  if (item.id === undefined || item.id === null) {
+    throw new ApiRequestError(
+      'The reservation response did not contain a valid reservation record.'
+    );
   }
 
-  const status = error.response?.status;
-  const body = asRecord(error.response?.data);
-  const serverMessage = text(body.message).trim();
-  const validationDetails = Object.entries(asRecord(body.errors))
-    .flatMap(([field, messages]) =>
-      (Array.isArray(messages) ? messages : [messages])
-        .map((message) => text(message).trim())
-        .filter(Boolean)
-        .map((message) => `${field}: ${message}`)
-    )
-    .join(' ');
-  const messages: Record<number, string> = {
-    401: 'Your session has expired. Please sign in again.',
-    403: 'You do not have permission to view reservations.',
-    404: 'The requested reservation was not found.',
-    500: 'The server could not load reservations. Please try again later.',
+  const room = asRecord(item.room);
+  const roomType = asRecord(room.room_type ?? room.roomType);
+  const rawStatus = asText(item.status).trim().toLowerCase();
+  const rawPaymentStatus = asText(item.payment_status, 'unpaid')
+    .trim()
+    .toLowerCase();
+
+  const status = (
+    ALLOWED_RESERVATION_STATUSES.has(rawStatus) ? rawStatus : 'pending'
+  ) as ReservationStatus;
+
+  const paymentStatus = (
+    ALLOWED_PAYMENT_STATUSES.has(rawPaymentStatus) ? rawPaymentStatus : 'unpaid'
+  ) as PaymentStatus;
+
+  const rawPayments = Array.isArray(item.payments) ? item.payments : [];
+  const roomTypeRate = asOptionalNumber(roomType.base_nightly_rate);
+
+  return {
+    id: asNumber(item.id),
+    reservationCode: asText(item.reservation_code).trim(),
+    roomId: asText(item.room_id ?? room.id),
+    guestName: asText(item.guest_name, 'Unknown guest'),
+    email: asText(item.guest_email),
+    phone: asText(item.guest_phone),
+    roomNumber: asText(
+      room.room_number ?? room.number,
+      asText(item.room_id, '—')
+    ),
+    roomType: asText(roomType.name, 'Room type unavailable'),
+    roomTypeCode: asText(roomType.code) || undefined,
+    checkIn: normalizeDateOnly(item.check_in_date),
+    checkOut: normalizeDateOnly(item.check_out_date),
+    totalPrice: asNumber(item.total_price),
+    status,
+    rawStatus: ALLOWED_RESERVATION_STATUSES.has(rawStatus)
+      ? undefined
+      : rawStatus || undefined,
+    paymentStatus,
+    rawPaymentStatus: ALLOWED_PAYMENT_STATUSES.has(rawPaymentStatus)
+      ? undefined
+      : rawPaymentStatus || undefined,
+    depositAmount: asNumber(item.deposit_amount),
+    depositDue: asNumber(item.deposit_due),
+    remainingAmount: asNumber(item.remaining_amount),
+    payments: rawPayments.map(normalizePayment),
+    adults: asNumber(item.adults, 1),
+    children: asNumber(item.children, 0),
+    nightlyRate: roomTypeRate,
+    specialRequests: asText(item.special_requests),
+    createdAt: asText(item.created_at),
   };
-  const baseMessage = status === undefined
-    ? 'Unable to connect to the reservation service. Please try again.'
-    : messages[status] || `Reservation request failed (${status}).`;
-  return new Error([serverMessage || baseMessage, validationDetails].filter(Boolean).join(' '));
+}
+
+function normalizePage(value: unknown): ReservationPageResult {
+  const envelope = asRecord(value);
+  const dataField = envelope.data;
+
+  let records: unknown[] = [];
+  let metaSource: Record<string, unknown> = {};
+
+  if (Array.isArray(dataField)) {
+    records = dataField;
+    metaSource = Object.keys(asRecord(envelope.meta)).length
+      ? asRecord(envelope.meta)
+      : envelope;
+  } else {
+    const paginated = asRecord(dataField);
+    if (Array.isArray(paginated.data)) {
+      records = paginated.data;
+      metaSource = paginated;
+    } else if (Array.isArray(value)) {
+      records = value;
+    } else {
+      throw new ApiRequestError(
+        'The reservations response did not contain a reservation list.'
+      );
+    }
+  }
+
+  const normalized = records.map(normalizeReservation);
+  const perPage = Math.max(1, asNumber(metaSource.per_page, normalized.length || 10));
+  const total = asNumber(metaSource.total, normalized.length);
+  const currentPage = Math.max(1, asNumber(metaSource.current_page, 1));
+  const lastPage = Math.max(
+    1,
+    asNumber(metaSource.last_page, Math.ceil(total / perPage) || 1)
+  );
+  const from =
+    normalized.length === 0
+      ? 0
+      : asNumber(metaSource.from, (currentPage - 1) * perPage + 1);
+  const to =
+    normalized.length === 0
+      ? 0
+      : asNumber(metaSource.to, from + normalized.length - 1);
+
+  const meta: ReservationPaginationMeta = {
+    currentPage,
+    lastPage,
+    perPage,
+    total,
+    from,
+    to,
+  };
+
+  return { data: normalized, meta };
+}
+
+function toCreatePayload(input: ReservationFormValues): CreateReservationPayload {
+  const roomId = Number(input.roomId);
+  if (!Number.isSafeInteger(roomId) || roomId <= 0) {
+    throw new ApiRequestError('Choose a valid room before saving the reservation.', 422, {
+      room_id: ['Choose a valid room before saving the reservation.'],
+    });
+  }
+
+  const adults = Number.isInteger(Number(input.adults)) ? Number(input.adults) : 1;
+  const rawChildren = Number(input.children);
+  const children = Number.isFinite(rawChildren) && rawChildren >= 0
+    ? Math.trunc(rawChildren)
+    : 0;
+
+  return {
+    room_id: roomId,
+    guest_name: input.guestName.trim(),
+    guest_email: input.email.trim(),
+    guest_phone: input.phone.trim() || null,
+    check_in_date: input.checkIn.trim(),
+    check_out_date: input.checkOut.trim(),
+    adults,
+    children,
+    special_requests: input.specialRequests.trim() || null,
+  };
+}
+
+function toUpdateDiffPayload(
+  input: ReservationFormValues,
+  original: Reservation
+): UpdateReservationPayload {
+  const next = toCreatePayload(input);
+  const originalRoomId = Number(original.roomId);
+  const originalPhone = original.phone.trim() || null;
+  const originalRequests = original.specialRequests.trim() || null;
+
+  const diff: UpdateReservationPayload = {};
+
+  if (next.room_id !== originalRoomId) diff.room_id = next.room_id;
+  if (next.guest_name !== original.guestName.trim()) diff.guest_name = next.guest_name;
+  if (next.guest_email !== original.email.trim()) diff.guest_email = next.guest_email;
+  if (next.guest_phone !== originalPhone) diff.guest_phone = next.guest_phone;
+  if (next.check_in_date !== original.checkIn) diff.check_in_date = next.check_in_date;
+  if (next.check_out_date !== original.checkOut) diff.check_out_date = next.check_out_date;
+  if (next.adults !== original.adults) diff.adults = next.adults;
+  if (next.children !== original.children) diff.children = next.children;
+  if (next.special_requests !== originalRequests) {
+    diff.special_requests = next.special_requests;
+  }
+
+  return diff;
 }
 
 export const reservationService = {
-  async create(input: ReservationInput): Promise<Reservation> {
+  async list(params: ReservationListParams = {}): Promise<ReservationPageResult> {
     try {
-      const response = await api.post<unknown>(
-        '/admin/reservations',
-        toApiPayload(input)
-      );
-      return normalizeReservation(reservationRecord(response.data));
+      const query: Record<string, string | number> = {};
+      if (params.page !== undefined) query.page = params.page;
+      if (params.per_page !== undefined) query.per_page = params.per_page;
+      if (params.status) query.status = params.status;
+      if (params.payment_status) query.payment_status = params.payment_status;
+
+      const response = await api.get<unknown>(RESERVATIONS_ENDPOINT, {
+        params: query,
+      });
+      return normalizePage(response.data);
     } catch (error) {
-      throw reservationRequestError(error);
+      throw toApiRequestError(error, 'reservation');
     }
   },
 
-  async getById(id: string | string[] | undefined): Promise<Reservation> {
-    if (typeof id !== 'string' || !id.trim()) {
-      throw new Error('A valid reservation ID is required.');
+  async lookupByCode(code: string): Promise<Reservation> {
+    const trimmed = code.trim();
+    if (!trimmed) {
+      throw new ApiRequestError('Enter a reservation code to search.', 422);
+    }
+    try {
+      const response = await api.get<unknown>(RESERVATION_LOOKUP_ENDPOINT, {
+        params: { reservation_code: trimmed },
+      });
+      const record = unwrapReservationRecord(response.data);
+      if (Array.isArray(record)) {
+        if (!record.length) {
+          throw new ApiRequestError(
+            `No reservation found for code "${trimmed}".`,
+            404
+          );
+        }
+        return normalizeReservation(record[0]);
+      }
+      return normalizeReservation(record);
+    } catch (error) {
+      throw toApiRequestError(error, 'reservation');
+    }
+  },
+
+  async getById(id: string | number | string[] | undefined): Promise<Reservation> {
+    const rawId = Array.isArray(id) ? id[0] : id;
+    const normalizedId = rawId !== undefined ? String(rawId).trim() : '';
+    if (!normalizedId) {
+      throw new ApiRequestError('A valid reservation ID is required.', 400);
     }
     try {
       const response = await api.get<unknown>(
-        `/admin/reservations/${encodeURIComponent(id)}`
+        `${RESERVATIONS_ENDPOINT}/${encodeURIComponent(normalizedId)}`
       );
-      return normalizeReservation(reservationRecord(response.data));
+      return normalizeReservation(unwrapReservationRecord(response.data));
     } catch (error) {
-      throw reservationRequestError(error);
+      throw toApiRequestError(error, 'reservation');
     }
   },
 
-  async update(id: number, input: ReservationInput, original?: Reservation): Promise<Reservation> {
+  async create(input: ReservationFormValues): Promise<Reservation> {
     try {
-      const completePayload = toApiPayload(input);
-      const payload = original
-        ? Object.fromEntries(Object.entries(completePayload).filter(([key, value]) => {
-            const originalValues: Record<string, unknown> = {
-              room_id: Number(original.roomId), guest_name: original.guestName,
-              guest_email: original.email, guest_phone: original.phone || null,
-              check_in_date: original.checkIn, check_out_date: original.checkOut,
-              adults: original.adults ?? 1, children: original.children ?? 0,
-              special_requests: original.specialRequests || null,
-            };
-            if (key === 'status') return false;
-            return value !== originalValues[key];
-          }))
-        : completePayload;
-      if (!Object.keys(payload).length) return original!;
+      const payload = toCreatePayload(input);
+      const response = await api.post<unknown>(RESERVATIONS_ENDPOINT, payload);
+      return normalizeReservation(unwrapReservationRecord(response.data));
+    } catch (error) {
+      throw toApiRequestError(error, 'reservation');
+    }
+  },
+
+  async update(
+    id: number,
+    input: ReservationFormValues,
+    original: Reservation
+  ): Promise<{ reservation: Reservation; changed: boolean }> {
+    try {
+      const payload = toUpdateDiffPayload(input, original);
+      if (Object.keys(payload).length === 0) {
+        return { reservation: original, changed: false };
+      }
       const response = await api.patch<unknown>(
-        `/admin/reservations/${encodeURIComponent(String(id))}`,
+        `${RESERVATIONS_ENDPOINT}/${encodeURIComponent(String(id))}`,
         payload
       );
-      return normalizeReservation(reservationRecord(response.data));
+      return {
+        reservation: normalizeReservation(unwrapReservationRecord(response.data)),
+        changed: true,
+      };
     } catch (error) {
-      throw reservationRequestError(error);
+      throw toApiRequestError(error, 'reservation');
     }
   },
 
   async cancel(id: number): Promise<Reservation> {
     try {
-      const response = await api.patch<unknown>(`/admin/reservations/${id}`, { status: 'cancelled' });
-      return normalizeReservation(reservationRecord(response.data));
-    } catch (error) { throw reservationRequestError(error); }
-  },
-
-  async delete(id: number): Promise<void> {
-    try { await api.delete(`/admin/reservations/${id}`); }
-    catch (error) { throw reservationRequestError(error); }
-  },
-
-  async recordDeposit(id: number, paymentMethod: 'cash' | 'bank_transfer', transactionReference?: string): Promise<void> {
-    try {
-      await api.post(`/admin/reservations/${id}/deposit-payment`, {
-        payment_method: paymentMethod,
-        transaction_reference: transactionReference?.trim() || null,
-      });
-    } catch (error) { throw reservationRequestError(error); }
-  },
-
-  async recordRemainingPayment(id: number, paymentMethod: 'cash' | 'bank_transfer', transactionReference?: string): Promise<void> {
-    try {
-      await api.post(`/admin/reservations/${id}/check-in-payment`, {
-        payment_method: paymentMethod,
-        transaction_reference: transactionReference?.trim() || null,
-      });
-    } catch (error) { throw reservationRequestError(error); }
-  },
-
-  async getAll(): Promise<Reservation[]> {
-    try {
-      const firstResponse = await api.get<unknown>('/admin/reservations?page=1');
-      const firstPage = getPage(firstResponse.data);
-      const pages = await Promise.all(
-        Array.from({ length: Math.max(0, firstPage.last_page - 1) }, (_, index) =>
-          api.get<unknown>(`/admin/reservations?page=${index + 2}`)
-        )
+      const payload: UpdateReservationPayload = { status: 'cancelled' };
+      const response = await api.patch<unknown>(
+        `${RESERVATIONS_ENDPOINT}/${encodeURIComponent(String(id))}`,
+        payload
       );
-      return [firstPage, ...pages.map((response) => getPage(response.data))]
-        .flatMap((page) => page.data.map(normalizeReservation));
+      return normalizeReservation(unwrapReservationRecord(response.data));
     } catch (error) {
-      throw reservationRequestError(error);
+      throw toApiRequestError(error, 'reservation');
     }
   },
 };

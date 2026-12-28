@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
-  ArrowLeft,
   Banknote,
   BedDouble,
   CalendarDays,
@@ -9,84 +8,121 @@ import {
   CreditCard,
   Landmark,
   LoaderCircle,
+  RefreshCw,
   UserRound,
   WalletCards,
 } from 'lucide-vue-next';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { reservationService } from '../../services/reservationService';
-import type { Reservation } from '../../types/reservation';
+import { useReservationStore, type ToastVariant } from '../../stores/reservationStore';
+import { ApiRequestError } from '../../services/apiError';
+import type { PaymentMethod } from '../../types/payment';
+import {
+  formatCurrency,
+  formatDisplayDate,
+  formatPaymentMethod,
+  getDisplayReservationCode,
+} from '../../utils/reservationFormat';
+import ReservationStatus from './ReservationStatus.vue';
+import PaymentStatusBadge from './PaymentStatusBadge.vue';
+import ReservationConfirmDialog from './ReservationConfirmDialog.vue';
 import ReservationToast from './ReservationToast.vue';
 
 const route = useRoute();
 const router = useRouter();
-const reservation = ref<Reservation | null>(null);
-const loading = ref(true);
-const loadError = ref('');
-const submitting = ref(false);
+const store = useReservationStore();
+
+const reservation = computed(() => store.currentReservation);
 const errorMessage = ref('');
-const successMessage = ref('');
-const paymentMethod = ref<'cash' | 'bank_transfer'>('cash');
+const fieldErrors = ref<Record<string, string[]>>({});
+const paymentMethod = ref<PaymentMethod>('cash');
 const transactionReference = ref('');
+const confirmDialogOpen = ref(false);
+
+const toastMessage = ref('');
+const toastVariant = ref<ToastVariant>('success');
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showToast(message: string, variant: ToastVariant = 'success'): void {
+  toastMessage.value = message;
+  toastVariant.value = variant;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastMessage.value = '';
+  }, 4500);
+}
+
+const reservationCode = computed(() =>
+  getDisplayReservationCode(reservation.value?.reservationCode, reservation.value?.id)
+);
 
 const depositAlreadyPaid = computed(() => (reservation.value?.depositDue ?? 0) <= 0);
+const isCancelled = computed(
+  () => reservation.value?.status === 'cancelled' || Boolean(reservation.value?.rawStatus)
+);
+const canPayDeposit = computed(
+  () => Boolean(reservation.value) && !isCancelled.value && !depositAlreadyPaid.value
+);
+
 const detailPath = computed(
   () => `/admin/reservation/${reservation.value?.id ?? route.params.id}`
 );
 
-onMounted(async () => {
-  try {
-    reservation.value = await reservationService.getById(route.params.id);
-  } catch (error) {
-    loadError.value = error instanceof Error
-      ? error.message
-      : 'Could not load this reservation.';
-  } finally {
-    loading.value = false;
-  }
+const confirmMessage = computed(() => {
+  if (!reservation.value) return '';
+  const refNote = transactionReference.value.trim()
+    ? ` (Ref: ${transactionReference.value.trim()})`
+    : '';
+  return `Record the 30% deposit payment of ${formatCurrency(reservation.value.depositDue)} via ${formatPaymentMethod(paymentMethod.value)}${refNote} for ${reservationCode.value}? The server automatically uses deposit_due and updates the reservation and payment statuses.`;
 });
 
-function formatDate(value: string): string {
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? new Date(`${value}T00:00:00`)
-    : new Date(value);
-
-  if (Number.isNaN(date.getTime())) return 'Date unavailable';
-
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+async function loadReservation(): Promise<void> {
+  await store.fetchReservationById(route.params.id);
 }
 
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 2,
-  }).format(value);
+onMounted(async () => {
+  const flash = store.consumeFlashToast();
+  if (flash) showToast(flash.message, flash.variant);
+  await loadReservation();
+});
+
+onUnmounted(() => {
+  if (toastTimer) clearTimeout(toastTimer);
+});
+
+function requestConfirmation(): void {
+  if (!canPayDeposit.value || store.paymentSubmitting) return;
+  errorMessage.value = '';
+  fieldErrors.value = {};
+  confirmDialogOpen.value = true;
 }
 
 async function confirmPayment(): Promise<void> {
-  if (!reservation.value || submitting.value || depositAlreadyPaid.value) return;
+  if (!reservation.value || !canPayDeposit.value || store.paymentSubmitting) return;
 
-  submitting.value = true;
   errorMessage.value = '';
+  fieldErrors.value = {};
 
   try {
-    await reservationService.recordDeposit(
+    const result = await store.recordDepositPayment(
       reservation.value.id,
       paymentMethod.value,
       transactionReference.value
     );
-    successMessage.value = 'Deposit payment recorded successfully.';
+    confirmDialogOpen.value = false;
+    store.setFlashToast(result.message, 'success');
     await router.replace(detailPath.value);
   } catch (error) {
-    errorMessage.value = error instanceof Error
-      ? error.message
-      : 'Could not record the deposit payment. Please try again.';
-  } finally {
-    submitting.value = false;
+    confirmDialogOpen.value = false;
+    if (error instanceof ApiRequestError) {
+      errorMessage.value = error.message;
+      fieldErrors.value = error.validationErrors;
+    } else {
+      errorMessage.value =
+        error instanceof Error
+          ? error.message
+          : 'Could not record the deposit payment. Please try again.';
+    }
+    showToast(errorMessage.value, 'error');
   }
 }
 </script>
@@ -104,7 +140,7 @@ async function confirmPayment(): Promise<void> {
           Reservations
         </RouterLink>
         <span class="mx-2">/</span>
-        <span class="font-medium text-[#426451]">Payment</span>
+        <span class="font-medium text-[#426451]">Deposit Payment</span>
       </nav>
 
       <!-- Header and progress -->
@@ -119,7 +155,7 @@ async function confirmPayment(): Promise<void> {
             Complete Your Reservation
           </h1>
           <p class="mt-1 text-sm text-[#6B7280]">
-            Review your stay and choose how to record the deposit.
+            Review the stay summary and record the 30% deposit payment.
           </p>
         </div>
 
@@ -152,7 +188,7 @@ async function confirmPayment(): Promise<void> {
 
       <!-- Loading and error states -->
       <div
-        v-if="loading"
+        v-if="store.loadingDetail"
         class="rounded-2xl border border-[#E3EBE5] bg-white p-8 text-center text-sm text-[#6B7280]"
         aria-live="polite"
       >
@@ -160,11 +196,18 @@ async function confirmPayment(): Promise<void> {
         Loading reservation details...
       </div>
       <div
-        v-else-if="loadError"
+        v-else-if="store.detailError"
         role="alert"
-        class="rounded-2xl border border-[#FECACA] bg-white p-5 text-sm text-[#991B1B]"
+        class="rounded-2xl border border-[#FECACA] bg-white p-6 text-center"
       >
-        {{ loadError }}
+        <p class="text-sm font-medium text-[#991B1B]">{{ store.detailError }}</p>
+        <button
+          type="button"
+          class="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-4 py-2 text-sm font-medium text-[#183B30] hover:bg-[#F4F8F1]"
+          @click="loadReservation"
+        >
+          <RefreshCw :size="15" /> Try again
+        </button>
       </div>
 
       <template v-else-if="reservation">
@@ -179,12 +222,19 @@ async function confirmPayment(): Promise<void> {
                   Reservation code
                 </p>
                 <h2 class="mt-1 font-mono text-xl font-semibold tracking-tight text-[#174A3A]">
-                  {{ reservation.reservationCode || `RES-${String(reservation.id).padStart(4, '0')}` }}
+                  {{ reservationCode }}
                 </h2>
               </div>
-              <span class="rounded-full bg-[#FFF7E8] px-3 py-1.5 text-xs font-semibold text-[#9A6700]">
-                {{ reservation.status }}
-              </span>
+              <div class="flex flex-wrap items-center gap-2">
+                <ReservationStatus
+                  :status="reservation.status"
+                  :raw-status="reservation.rawStatus"
+                />
+                <PaymentStatusBadge
+                  :status="reservation.paymentStatus"
+                  :raw-status="reservation.rawPaymentStatus"
+                />
+              </div>
             </div>
 
             <div class="grid gap-x-6 gap-y-5 pt-5 sm:grid-cols-2">
@@ -218,14 +268,18 @@ async function confirmPayment(): Promise<void> {
                 <CalendarDays :size="17" class="mt-0.5 shrink-0 text-[#56806A]" />
                 <div>
                   <p class="text-[11px] font-medium text-[#88948D]">Check-in</p>
-                  <p class="mt-0.5 text-sm font-semibold">{{ formatDate(reservation.checkIn) }}</p>
+                  <p class="mt-0.5 text-sm font-semibold">
+                    {{ formatDisplayDate(reservation.checkIn, 'long') }}
+                  </p>
                 </div>
               </div>
               <div class="flex items-start gap-2.5">
                 <CalendarDays :size="17" class="mt-0.5 shrink-0 text-[#56806A]" />
                 <div>
                   <p class="text-[11px] font-medium text-[#88948D]">Check-out</p>
-                  <p class="mt-0.5 text-sm font-semibold">{{ formatDate(reservation.checkOut) }}</p>
+                  <p class="mt-0.5 text-sm font-semibold">
+                    {{ formatDisplayDate(reservation.checkOut, 'long') }}
+                  </p>
                 </div>
               </div>
             </div>
@@ -241,36 +295,37 @@ async function confirmPayment(): Promise<void> {
                 Payment summary
               </div>
               <p class="mt-3 text-xs text-white/70">Total reservation price</p>
-              <p class="mt-0.5 text-3xl font-semibold tracking-tight">
-                {{ formatPrice(reservation.totalPrice) }}
+              <p class="mt-0.5 text-3xl font-semibold tracking-tight tabular-nums">
+                {{ formatCurrency(reservation.totalPrice) }}
               </p>
             </div>
 
             <dl class="space-y-3 p-5 text-sm sm:p-6">
               <div class="flex justify-between gap-4">
-                <dt class="text-[#6B7280]">Deposit (30%)</dt>
-                <dd class="w-28 shrink-0 text-right font-semibold tabular-nums">
-                  {{ formatPrice(reservation.depositAmount ?? 0) }}
+                <dt class="text-[#6B7280]">Deposit amount (30%)</dt>
+                <dd class="shrink-0 text-right font-semibold tabular-nums">
+                  {{ formatCurrency(reservation.depositAmount) }}
                 </dd>
               </div>
-              <div
-                  class="flex justify-between gap-4 rounded-xl  px-0 py-3"
-                >
-                  <dt class="font-medium text-[#426451]">
-                    Deposit due now
-                  </dt>
-                  <dd class="w-28 shrink-0 text-right font-bold tabular-nums text-[#174A3A]">
-                    {{ formatPrice(reservation.depositDue ?? 0) }}
-                  </dd>
-                </div>
-              <div class="flex justify-between gap-4">
-                <dt class="text-[#6B7280]">Remaining (70%)</dt>
-                <dd class="font-semibold">{{ formatPrice(reservation.remainingAmount ?? 0) }}</dd>
+              <div class="flex justify-between gap-4 rounded-xl py-1">
+                <dt class="font-medium text-[#426451]">Deposit due now</dt>
+                <dd class="shrink-0 text-right font-bold tabular-nums text-[#174A3A]">
+                  {{ formatCurrency(reservation.depositDue) }}
+                </dd>
               </div>
-              <div class="flex justify-between gap-4 border-t border-[#EAF0EA] pt-3">
+              <div class="flex justify-between gap-4">
+                <dt class="text-[#6B7280]">Remaining amount (70%)</dt>
+                <dd class="font-semibold tabular-nums">
+                  {{ formatCurrency(reservation.remainingAmount) }}
+                </dd>
+              </div>
+              <div class="flex items-center justify-between gap-4 border-t border-[#EAF0EA] pt-3">
                 <dt class="text-[#6B7280]">Payment status</dt>
-                <dd class="font-semibold text-[#426451]">
-                  {{ reservation.paymentStatus || 'Unknown' }}
+                <dd>
+                  <PaymentStatusBadge
+                    :status="reservation.paymentStatus"
+                    :raw-status="reservation.rawPaymentStatus"
+                  />
                 </dd>
               </div>
             </dl>
@@ -288,34 +343,45 @@ async function confirmPayment(): Promise<void> {
                 <h2 class="text-base font-semibold">Record deposit payment</h2>
               </div>
               <p class="mt-1 text-sm text-[#6B7280]">
-                Select the payment method used for this deposit.
+                Select the payment method used for this deposit. The backend automatically applies the deposit due amount.
               </p>
             </div>
             <p
-              v-if="!depositAlreadyPaid"
+              v-if="canPayDeposit"
               class="rounded-lg bg-[#F4F8F1] px-3 py-2 text-sm font-semibold text-[#174A3A]"
             >
-              Amount due <span class="ml-1">{{ formatPrice(reservation.depositDue ?? 0) }}</span>
+              Amount due
+              <span class="ml-1 tabular-nums">{{ formatCurrency(reservation.depositDue) }}</span>
             </p>
           </div>
 
           <p
-            v-if="depositAlreadyPaid"
+            v-if="isCancelled"
+            class="mt-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#991B1B]"
+            role="status"
+          >
+            This reservation is cancelled. Deposit payments cannot be recorded.
+          </p>
+
+          <p
+            v-else-if="depositAlreadyPaid"
             class="mt-4 rounded-xl border border-[#CDE7D2] bg-[#F0F7F0] p-4 text-sm text-[#287A45]"
             role="status"
           >
             The deposit is already paid. No additional deposit payment can be recorded.
           </p>
 
-          <form v-else class="mt-4 space-y-4" @submit.prevent="confirmPayment">
+          <form v-else class="mt-4 space-y-4" @submit.prevent="requestConfirmation">
             <fieldset>
               <legend class="mb-2 text-sm font-medium">Payment method</legend>
               <div class="grid gap-3 sm:grid-cols-2">
                 <label
                   class="relative flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition"
-                  :class="paymentMethod === 'cash'
-                    ? 'border-[#4B8060] bg-[#F2F7F1] ring-1 ring-[#4B8060]'
-                    : 'border-[#E1EAE1] hover:border-[#A8C8AF] hover:bg-[#FAFCF9]'"
+                  :class="
+                    paymentMethod === 'cash'
+                      ? 'border-[#4B8060] bg-[#F2F7F1] ring-1 ring-[#4B8060]'
+                      : 'border-[#E1EAE1] hover:border-[#A8C8AF] hover:bg-[#FAFCF9]'
+                  "
                 >
                   <input
                     v-model="paymentMethod"
@@ -343,9 +409,11 @@ async function confirmPayment(): Promise<void> {
 
                 <label
                   class="relative flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition"
-                  :class="paymentMethod === 'bank_transfer'
-                    ? 'border-[#4B8060] bg-[#F2F7F1] ring-1 ring-[#4B8060]'
-                    : 'border-[#E1EAE1] hover:border-[#A8C8AF] hover:bg-[#FAFCF9]'"
+                  :class="
+                    paymentMethod === 'bank_transfer'
+                      ? 'border-[#4B8060] bg-[#F2F7F1] ring-1 ring-[#4B8060]'
+                      : 'border-[#E1EAE1] hover:border-[#A8C8AF] hover:bg-[#FAFCF9]'
+                  "
                 >
                   <input
                     v-model="paymentMethod"
@@ -371,17 +439,35 @@ async function confirmPayment(): Promise<void> {
                   </span>
                 </label>
               </div>
+              <p
+                v-if="fieldErrors.payment_method?.length"
+                role="alert"
+                class="mt-1.5 text-xs text-[#B42323]"
+              >
+                {{ fieldErrors.payment_method[0] }}
+              </p>
             </fieldset>
 
-            <label class="block max-w-xl text-sm font-medium">
-              Transaction reference <span class="font-normal text-[#6B7280]">(optional)</span>
+            <div class="max-w-xl">
+              <label for="payment-transaction-ref" class="block text-sm font-medium">
+                Transaction reference
+                <span class="font-normal text-[#6B7280]">(optional)</span>
+              </label>
               <input
+                id="payment-transaction-ref"
                 v-model="transactionReference"
                 maxlength="255"
-                placeholder="Enter transfer reference, if available"
+                placeholder="e.g. CASH-001 or transfer reference"
                 class="mt-1.5 block w-full rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-[#A0AAA3] focus:border-[#4B8060] focus:ring-2 focus:ring-[#4B8060]/15"
               />
-            </label>
+              <p
+                v-if="fieldErrors.transaction_reference?.length"
+                role="alert"
+                class="mt-1.5 text-xs text-[#B42323]"
+              >
+                {{ fieldErrors.transaction_reference[0] }}
+              </p>
+            </div>
 
             <p
               v-if="errorMessage"
@@ -394,26 +480,28 @@ async function confirmPayment(): Promise<void> {
             <div class="flex flex-col-reverse gap-3 border-t border-[#EAF0EA] pt-4 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                :disabled="submitting"
+                :disabled="store.paymentSubmitting"
                 class="rounded-lg border border-[#D6E1D7] px-5 py-2.5 text-sm font-semibold text-[#426451] transition hover:bg-[#F4F8F1] disabled:opacity-60"
                 @click="router.push(detailPath)"
               >
-                Skip Payment
+                Skip for Now
               </button>
               <button
                 type="submit"
-                :disabled="submitting"
+                :disabled="store.paymentSubmitting"
                 class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#174A3A] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#103F31] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <LoaderCircle v-if="submitting" :size="17" class="animate-spin" />
-                {{ submitting
-                  ? 'Processing...'
-                  : `Confirm Deposit Payment · ${formatPrice(reservation.depositDue ?? 0)}` }}
+                <LoaderCircle v-if="store.paymentSubmitting" :size="17" class="animate-spin" />
+                {{
+                  store.paymentSubmitting
+                    ? 'Processing...'
+                    : `Record Deposit · ${formatCurrency(reservation.depositDue)}`
+                }}
               </button>
             </div>
           </form>
 
-          <div v-if="depositAlreadyPaid" class="mt-4 flex justify-end">
+          <div v-if="isCancelled || depositAlreadyPaid" class="mt-4 flex justify-end">
             <RouterLink
               :to="detailPath"
               class="inline-flex justify-center rounded-lg bg-[#174A3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#103F31]"
@@ -425,6 +513,22 @@ async function confirmPayment(): Promise<void> {
       </template>
     </div>
 
-    <ReservationToast :message="successMessage" @dismiss="successMessage = ''" />
+    <ReservationConfirmDialog
+      :open="confirmDialogOpen"
+      :busy="store.paymentSubmitting"
+      title="Confirm deposit payment?"
+      :message="confirmMessage"
+      confirm-label="Confirm Payment"
+      cancel-label="Go Back"
+      variant="primary"
+      @cancel="confirmDialogOpen = false"
+      @confirm="confirmPayment"
+    />
+
+    <ReservationToast
+      :message="toastMessage"
+      :variant="toastVariant"
+      @dismiss="toastMessage = ''"
+    />
   </section>
 </template>
