@@ -5,6 +5,17 @@ import type { ReservationInput } from '../composables/useReservations';
 
 type ApiRecord = Record<string, unknown>;
 
+export interface CheckInResult {
+  reservationStatus: string;
+  roomStatus: string;
+  checkedInAt: string;
+}
+
+// The check-in API has separate documentation from the operations API. Keep
+// this route in one place until the backend confirms whether it will change.
+const CHECK_IN_ENDPOINT = (reservationCode: string): string =>
+  `/admin/reservations/${encodeURIComponent(reservationCode)}/check-in`;
+
 interface ReservationPage {
   data: unknown[];
   last_page?: number;
@@ -100,9 +111,9 @@ function normalizeReservation(value: unknown): Reservation {
     totalPrice: number(item.total_price),
     status: statusMap[rawStatus],
     paymentStatus: text(item.payment_status, 'unpaid').replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase()),
-    depositAmount: number(item.deposit_amount),
-    depositDue: number(item.deposit_due),
-    remainingAmount: number(item.remaining_amount),
+    depositAmount: item.deposit_amount === undefined || item.deposit_amount === null ? undefined : number(item.deposit_amount),
+    depositDue: item.deposit_due === undefined || item.deposit_due === null ? undefined : number(item.deposit_due),
+    remainingAmount: item.remaining_amount === undefined || item.remaining_amount === null ? undefined : number(item.remaining_amount),
     payments,
     adults: number(item.adults, 1),
     children: number(item.children),
@@ -147,12 +158,14 @@ function reservationRequestError(error: unknown): Error {
     401: 'Your session has expired. Please sign in again.',
     403: 'You do not have permission to view reservations.',
     404: 'The requested reservation was not found.',
+    422: 'The reservation could not be checked in. Review its status and payment requirements.',
     500: 'The server could not load reservations. Please try again later.',
   };
   const baseMessage = status === undefined
     ? 'Unable to connect to the reservation service. Please try again.'
     : messages[status] || `Reservation request failed (${status}).`;
-  return new Error([serverMessage || baseMessage, validationDetails].filter(Boolean).join(' '));
+  const message = messages[status ?? -1] || serverMessage || baseMessage;
+  return new Error([message, validationDetails].filter(Boolean).join(' '));
 }
 
 export const reservationService = {
@@ -177,6 +190,39 @@ export const reservationService = {
         `/admin/reservations/${encodeURIComponent(id)}`
       );
       return normalizeReservation(reservationRecord(response.data));
+    } catch (error) {
+      throw reservationRequestError(error);
+    }
+  },
+
+  async lookupByCode(code: string): Promise<Reservation> {
+    const reservationCode = code.trim();
+    if (!reservationCode) throw new Error('Enter a reservation code to search.');
+    try {
+      const response = await api.get<unknown>(
+        `/operations/reservations/lookup/${encodeURIComponent(reservationCode)}`
+      );
+      return normalizeReservation(reservationRecord(response.data));
+    } catch (error) {
+      throw reservationRequestError(error);
+    }
+  },
+
+  async checkIn(reservationCode: string, identityVerified: boolean): Promise<CheckInResult> {
+    const code = reservationCode.trim();
+    if (!code) throw new Error('A reservation code is required to check in.');
+    try {
+      const response = await api.post<unknown>(CHECK_IN_ENDPOINT(code), {
+        identity_verified: identityVerified,
+      });
+      const payload = asRecord(asRecord(response.data).data);
+      const reservation = asRecord(payload.reservation);
+      const room = asRecord(payload.room);
+      return {
+        reservationStatus: text(reservation.status),
+        roomStatus: text(room.status),
+        checkedInAt: text(payload.checked_in_at),
+      };
     } catch (error) {
       throw reservationRequestError(error);
     }

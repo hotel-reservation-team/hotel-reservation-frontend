@@ -58,7 +58,7 @@
 
 <script setup lang="ts">
 import {
-  Banknote,
+  ShieldCheck,
   Bed,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
@@ -79,7 +79,7 @@ const navigationItems = [
   { label: 'Users', to: '/admin/user', icon: UsersRound },
   { label: 'Room Types', to: '/admin/room-types', icon: ClipboardList },
   { label: 'Rooms', to: '/admin/rooms', icon: Bed },
-  { label: 'Nightly Rates', to: '/admin/nightrate', icon: Banknote },
+  { label: 'Check-in', to: '/admin/check-in', icon: ShieldCheck },
   { label: 'Reservations', to: '/admin/reservation', icon: CalendarDays },
   { label: 'Reports', to: '/admin/report', icon: ChartNoAxesColumnIncreasing },
   { label: 'Settings', to: '/admin/setting', icon: Settings },

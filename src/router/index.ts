@@ -11,7 +11,6 @@ import AdminDashboard from "../views/admin/AdminDashboard.vue";
 import DashboadStaff from "../views/staff/DashboadStaff.vue";
 import Adminlayout from "../Layouts/Adminlayout.vue";
 import AdminUser from "../views/admin/AdminUser.vue";
-import AdminNightRate from "../views/admin/AdminNightRate.vue";
 import AdminReservation from "../views/admin/AdminReservation.vue";
 import AdminReport from "../views/admin/AdminReport.vue";
 import AdminSetting from "../views/admin/Setting/AdminSetting.vue";
@@ -25,6 +24,7 @@ import CreateReservation from "../components/reservation/CreateReservation.vue";
 import ReservationDetail from "../components/reservation/ReservationDetail.vue";
 import EditReservation from "../components/reservation/EditReservation.vue";
 import ReservationPayment from "../components/reservation/ReservationPayment.vue";
+import CheckInView from "../views/admin/CheckInView.vue";
 const routes=[
     {
         path:'/',
@@ -117,8 +117,8 @@ const routes=[
                 props:true,
             },
             {
-                path:'nightrate',
-                component:AdminNightRate
+                path:'check-in',
+                component:CheckInView
             },
           
             {
