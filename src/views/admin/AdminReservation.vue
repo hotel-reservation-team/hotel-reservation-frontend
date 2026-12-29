@@ -1,86 +1,99 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Ban, CalendarDays, CheckCircle2, Clock3, Plus, SearchX, XCircle } from 'lucide-vue-next';
+import { Ban, CalendarDays, CheckCircle2, Clock3, Plus, RefreshCw, SearchX } from 'lucide-vue-next';
 import ReservationFilters from '../../components/reservation/ReservationFilters.vue';
 import ReservationTable from '../../components/reservation/ReservationTable.vue';
-import type { Reservation } from '../../types/reservation';
-import { reservationService } from '../../services/reservationService';
 import ReservationConfirmDialog from '../../components/reservation/ReservationConfirmDialog.vue';
+import ReservationToast from '../../components/reservation/ReservationToast.vue';
+import { useReservationStore, type ToastVariant } from '../../stores/reservationStore';
+import type { PaymentStatus, Reservation, ReservationStatus } from '../../types/reservation';
+import { getDisplayReservationCode } from '../../utils/reservationFormat';
 
 const router = useRouter();
-const reservations = ref<Reservation[]>([]);
-const loading = ref(true);
-const loadError = ref('');
-const searchQuery = ref('');
-const selectedStatus = ref('All');
-const selectedPaymentStatus = ref('All');
-const actionTarget = ref<Reservation | null>(null);
-const actionKind = ref<'cancel' | 'delete'>('cancel');
-const actionBusy = ref(false);
-const currentPage = ref(1);
-const itemsPerPage = ref(5);
-const notice = ref('');
-let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+const store = useReservationStore();
 
-onMounted(loadReservations);
+const searchQuery = ref('');
+const selectedStatus = ref<'all' | ReservationStatus>('all');
+const selectedPaymentStatus = ref<'all' | PaymentStatus>('all');
+const currentPage = ref(1);
+const itemsPerPage = ref(10);
+const cancelTarget = ref<Reservation | null>(null);
+const cancelBusy = ref(false);
+
+const toastMessage = ref('');
+const toastVariant = ref<ToastVariant>('success');
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showToast(message: string, variant: ToastVariant = 'success'): void {
+  toastMessage.value = message;
+  toastVariant.value = variant;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastMessage.value = '';
+  }, 4000);
+}
+
+onMounted(async () => {
+  const flash = store.consumeFlashToast();
+  if (flash) showToast(flash.message, flash.variant);
+  await loadReservations();
+});
+
 onUnmounted(() => {
-  if (noticeTimer) clearTimeout(noticeTimer);
+  if (toastTimer) clearTimeout(toastTimer);
 });
 
 async function loadReservations(): Promise<void> {
-  loading.value = true;
-  loadError.value = '';
-  try {
-    reservations.value = await reservationService.getAll();
-  } catch (error) {
-    loadError.value = error instanceof Error ? error.message : 'Failed to load reservations.';
-  } finally {
-    loading.value = false;
+  await store.fetchReservations({
+    page: currentPage.value,
+    per_page: itemsPerPage.value,
+    status: selectedStatus.value === 'all' ? undefined : selectedStatus.value,
+    payment_status:
+      selectedPaymentStatus.value === 'all'
+        ? undefined
+        : selectedPaymentStatus.value,
+  });
+}
+
+async function handleSearch(): Promise<void> {
+  const code = searchQuery.value.trim();
+  if (!code) {
+    await handleClearSearch();
+    return;
   }
+  await store.lookupByCode(code);
+}
+
+async function handleClearSearch(): Promise<void> {
+  searchQuery.value = '';
+  currentPage.value = 1;
+  await loadReservations();
+}
+
+watch([selectedStatus, selectedPaymentStatus, itemsPerPage], () => {
+  if (store.lookupActive) return;
+  currentPage.value = 1;
+  void loadReservations();
+});
+
+function goToPage(page: number): void {
+  if (page < 1 || page > store.pagination.lastPage || page === currentPage.value) {
+    return;
+  }
+  currentPage.value = page;
+  void loadReservations();
 }
 
 const statistics = computed(() => ({
-  total: reservations.value.length,
-  confirmed: reservations.value.filter((item) => item.status === 'Confirmed').length,
-  pending: reservations.value.filter((item) => item.status === 'Pending').length,
-  cancelled: reservations.value.filter((item) => item.status === 'Cancelled').length,
+  total: store.pagination.total,
+  confirmed: store.reservations.filter((item) => item.status === 'confirmed' && !item.rawStatus).length,
+  pending: store.reservations.filter((item) => item.status === 'pending' && !item.rawStatus).length,
+  cancelled: store.reservations.filter((item) => item.status === 'cancelled' && !item.rawStatus).length,
 }));
 
-const filteredReservations = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase();
-  return reservations.value.filter((item) => {
-    const code = (item.reservationCode || `RES-${String(item.id).padStart(4, '0')}`).toLowerCase();
-    const matchesQuery = !query || String(item.id).includes(query.replace(/^#?(res-)?0*/, '')) ||
-      code.includes(query) || item.guestName.toLowerCase().includes(query);
-  return matchesQuery && (selectedStatus.value === 'All' || item.status === selectedStatus.value) &&
-    (selectedPaymentStatus.value === 'All' || item.paymentStatus === selectedPaymentStatus.value);
-  });
-});
-
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredReservations.value.length / itemsPerPage.value)));
-const paginatedReservations = computed(() => {
-  const start = (currentPage.value - 1) * itemsPerPage.value;
-  return filteredReservations.value.slice(start, start + itemsPerPage.value);
-});
-const firstVisible = computed(() => filteredReservations.value.length ? (currentPage.value - 1) * itemsPerPage.value + 1 : 0);
-const lastVisible = computed(() => Math.min(currentPage.value * itemsPerPage.value, filteredReservations.value.length));
-
-watch([searchQuery, selectedStatus, selectedPaymentStatus, itemsPerPage], () => { currentPage.value = 1; });
-watch(totalPages, (pages) => { if (currentPage.value > pages) currentPage.value = pages; });
-
-function showNotice(message: string): void {
-  notice.value = message;
-  if (noticeTimer) clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { notice.value = ''; }, 4000);
-}
-
 function addReservation(): void {
-  if (router.hasRoute('reservation-create')) {
-    void router.push({ name: 'reservation-create' });
-    return;
-  }
-  showNotice('The Create Reservation page and route have not been added yet.');
+  void router.push({ name: 'reservation-create' });
 }
 
 function viewReservation(reservation: Reservation): void {
@@ -91,33 +104,44 @@ function editReservation(reservation: Reservation): void {
   void router.push(`/admin/reservation/${reservation.id}/edit`);
 }
 
-function requestAction(reservation: Reservation, kind: 'cancel' | 'delete'): void {
-  actionTarget.value = reservation;
-  actionKind.value = kind;
+function requestCancel(reservation: Reservation): void {
+  cancelTarget.value = reservation;
 }
 
-function closeAction(): void {
-  if (!actionBusy.value) actionTarget.value = null;
+function closeCancelDialog(): void {
+  if (!cancelBusy.value) cancelTarget.value = null;
 }
 
-async function confirmAction(): Promise<void> {
-  if (!actionTarget.value || actionBusy.value) return;
-  actionBusy.value = true;
+async function confirmCancel(): Promise<void> {
+  if (!cancelTarget.value || cancelBusy.value) return;
+  cancelBusy.value = true;
   try {
-    if (actionKind.value === 'cancel') {
-      await reservationService.cancel(actionTarget.value.id);
-      showNotice('Reservation cancelled. Any recorded payments remain in its history.');
+    await store.cancelReservation(cancelTarget.value.id);
+    cancelTarget.value = null;
+    showToast('Reservation cancelled. Existing payment history is preserved.', 'success');
+    if (store.lookupActive && store.lookupQuery) {
+      await store.lookupByCode(store.lookupQuery);
     } else {
-      if (actionTarget.value.payments?.length) throw new Error('This reservation has payment records and cannot be deleted.');
-      await reservationService.delete(actionTarget.value.id);
-      showNotice('Reservation deleted successfully.');
+      await loadReservations();
     }
-    actionTarget.value = null;
-    await loadReservations();
   } catch (error) {
-    showNotice(error instanceof Error ? error.message : 'Reservation action failed.');
-  } finally { actionBusy.value = false; }
+    showToast(
+      error instanceof Error ? error.message : 'Could not cancel this reservation.',
+      'error'
+    );
+  } finally {
+    cancelBusy.value = false;
+  }
 }
+
+const cancelDialogMessage = computed(() => {
+  if (!cancelTarget.value) return '';
+  const code = getDisplayReservationCode(
+    cancelTarget.value.reservationCode,
+    cancelTarget.value.id
+  );
+  return `Cancel ${code} for ${cancelTarget.value.guestName}? Its reservation status will change to cancelled, and existing payment history will remain preserved.`;
+});
 </script>
 
 <template>
@@ -125,78 +149,217 @@ async function confirmAction(): Promise<void> {
     <div class="mx-auto max-w-[1500px] space-y-6">
       <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          
-          <h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0F3D2E]">Reservation Management</h1>
-          <p class="mt-1 text-sm text-[#6B7280]">Manage and monitor all hotel reservations.</p>
+          <h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0F3D2E]">
+            Reservation Management
+          </h1>
+          <p class="mt-1 text-sm text-[#6B7280]">
+            Manage and monitor all hotel reservations.
+          </p>
         </div>
-        <button type="button" class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#103F31] focus:outline-none focus:ring-2 focus:ring-[#174A3A]/30 focus:ring-offset-2" @click="addReservation">
+        <button
+          type="button"
+          class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#103F31] focus:outline-none focus:ring-2 focus:ring-[#174A3A]/30 focus:ring-offset-2"
+          @click="addReservation"
+        >
           <Plus :size="17" /> Add Reservation
         </button>
       </header>
 
-      <div v-if="notice" role="status" class="flex items-start justify-between gap-3 rounded-lg border border-[#DCE6DC] bg-white px-4 py-3 text-sm text-[#426451] shadow-sm">
-        <span>{{ notice }}</span><button type="button" aria-label="Dismiss message" class="rounded p-0.5 text-[#88948D] hover:text-[#183B30]" @click="notice = ''"><XCircle :size="17" /></button>
-      </div>
-
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <article v-for="card in [
-          { label: 'Total Reservations', value: statistics.total, icon: CalendarDays, tone: 'text-[#24634B] bg-[#EFF5F0]' },
-          { label: 'Confirmed', value: statistics.confirmed, icon: CheckCircle2, tone: 'text-[#16804A] bg-[#ECF8F0]' },
-          { label: 'Pending', value: statistics.pending, icon: Clock3, tone: 'text-[#B7791F] bg-[#FFF7E8]' },
-          { label: 'Cancelled', value: statistics.cancelled, icon: Ban, tone: 'text-[#C24B4B] bg-[#FEF0F0]' },
-        ]" :key="card.label" class="rounded-xl border border-[#E3EBE5] bg-white p-4 shadow-[0_4px_16px_rgba(24,59,48,0.035)] sm:p-5">
-          <div class="flex items-center justify-between gap-3"><p class="text-sm font-medium text-[#6B7280]">{{ card.label }}</p><span class="flex h-10 w-10 items-center justify-center rounded-xl" :class="card.tone"><component :is="card.icon" :size="19" :stroke-width="1.8" /></span></div>
-          <p class="mt-4 text-2xl font-semibold tracking-tight text-[#183B30]">{{ card.value }}</p>
-          <p class="mt-1 text-xs text-[#88948D]">Based on current reservations</p>
+        <article
+          v-for="card in [
+            { label: 'Total Reservations', value: statistics.total, sub: store.lookupActive ? 'Matching lookup result' : 'Across all pages', icon: CalendarDays, tone: 'text-[#24634B] bg-[#EFF5F0]' },
+            { label: 'Confirmed', value: statistics.confirmed, sub: 'On current view', icon: CheckCircle2, tone: 'text-[#16804A] bg-[#ECF8F0]' },
+            { label: 'Pending', value: statistics.pending, sub: 'On current view', icon: Clock3, tone: 'text-[#B7791F] bg-[#FFF7E8]' },
+            { label: 'Cancelled', value: statistics.cancelled, sub: 'On current view', icon: Ban, tone: 'text-[#C24B4B] bg-[#FEF0F0]' },
+          ]"
+          :key="card.label"
+          class="rounded-xl border border-[#E3EBE5] bg-white p-4 shadow-[0_4px_16px_rgba(24,59,48,0.035)] sm:p-5"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-sm font-medium text-[#6B7280]">{{ card.label }}</p>
+            <span
+              class="flex h-10 w-10 items-center justify-center rounded-xl"
+              :class="card.tone"
+            >
+              <component :is="card.icon" :size="19" :stroke-width="1.8" />
+            </span>
+          </div>
+          <p class="mt-4 text-2xl font-semibold tracking-tight text-[#183B30]">
+            {{ card.value }}
+          </p>
+          <p class="mt-1 text-xs text-[#88948D]">{{ card.sub }}</p>
         </article>
       </div>
 
-      <section class="overflow-hidden rounded-xl border border-[#E3EBE5] bg-white shadow-[0_4px_16px_rgba(24,59,48,0.035)]" aria-label="Reservations">
+      <section
+        class="overflow-hidden rounded-xl border border-[#E3EBE5] bg-white shadow-[0_4px_16px_rgba(24,59,48,0.035)]"
+        aria-label="Reservations"
+      >
         <div class="space-y-4 border-b border-[#E7EEE7] p-4 sm:p-5">
           <div class="flex flex-wrap items-end justify-between gap-2">
-            <div><h2 class="text-base font-semibold text-[#183B30]">All Reservations</h2><p class="mt-0.5 text-xs text-[#88948D]">Search and review guest stays.</p></div>
-            <span class="text-xs font-medium text-[#6B7280]">{{ filteredReservations.length }} {{ filteredReservations.length === 1 ? 'reservation' : 'reservations' }}</span>
+            <div>
+              <h2 class="text-base font-semibold text-[#183B30]">
+                {{ store.lookupActive ? 'Lookup Result' : 'All Reservations' }}
+              </h2>
+              <p class="mt-0.5 text-xs text-[#88948D]">
+                {{
+                  store.lookupActive
+                    ? `Showing result for reservation code "${store.lookupQuery}".`
+                    : 'Search by reservation code or browse guest stays.'
+                }}
+              </p>
+            </div>
+            <span class="text-xs font-medium text-[#6B7280]">
+              {{ store.pagination.total }}
+              {{ store.pagination.total === 1 ? 'reservation' : 'reservations' }}
+            </span>
           </div>
-          <ReservationFilters v-model:search-query="searchQuery" v-model:selected-status="selectedStatus" v-model:selected-payment-status="selectedPaymentStatus" />
+
+          <ReservationFilters
+            v-model:search-query="searchQuery"
+            v-model:selected-status="selectedStatus"
+            v-model:selected-payment-status="selectedPaymentStatus"
+            :lookup-active="store.lookupActive"
+            :loading="store.loadingList"
+            @search="handleSearch"
+            @clear-search="handleClearSearch"
+          />
         </div>
 
-        <div v-if="loading" class="space-y-3 p-5" aria-label="Loading reservations" aria-live="polite">
-          <div v-for="row in 5" :key="row" class="h-12 animate-pulse rounded-lg bg-[#F2F6F2]" />
+        <div
+          v-if="store.loadingList"
+          class="space-y-3 p-5"
+          aria-label="Loading reservations"
+          aria-live="polite"
+        >
+          <div
+            v-for="row in 5"
+            :key="row"
+            class="h-12 animate-pulse rounded-lg bg-[#F2F6F2]"
+          />
         </div>
-        <div v-else-if="loadError" role="alert" class="px-5 py-14 text-center text-sm text-[#B45353]">
-          {{ loadError }}
+
+        <div v-else-if="store.listError" role="alert" class="px-5 py-14 text-center">
+          <p class="text-sm font-medium text-[#991B1B]">{{ store.listError }}</p>
+          <button
+            type="button"
+            class="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-4 py-2 text-sm font-medium text-[#183B30] hover:bg-[#F4F8F1]"
+            @click="store.lookupActive ? handleSearch() : loadReservations()"
+          >
+            <RefreshCw :size="15" /> Try again
+          </button>
         </div>
-        <div v-else-if="reservations.length === 0" class="px-5 py-14 text-center">
-          <CalendarDays :size="30" class="mx-auto text-[#9BAAA0]" /><h3 class="mt-3 text-sm font-semibold text-[#183B30]">No reservations yet</h3><p class="mt-1 text-sm text-[#6B7280]">Reservations will appear here when they are added.</p>
+
+        <div v-else-if="store.lookupActive && store.reservations.length === 0" class="px-5 py-14 text-center">
+          <SearchX :size="30" class="mx-auto text-[#9BAAA0]" />
+          <h3 class="mt-3 text-sm font-semibold text-[#183B30]">
+            No reservation found
+          </h3>
+          <p class="mt-1 text-sm text-[#6B7280]">
+            No reservation matched code "{{ store.lookupQuery }}".
+          </p>
+          <button
+            type="button"
+            class="mt-4 rounded-lg border border-[#DCE6DC] bg-white px-4 py-2 text-sm font-medium text-[#426451] hover:bg-[#F4F8F1]"
+            @click="handleClearSearch"
+          >
+            Clear search
+          </button>
         </div>
-        <div v-else-if="filteredReservations.length === 0" class="px-5 py-14 text-center">
-          <SearchX :size="30" class="mx-auto text-[#9BAAA0]" /><h3 class="mt-3 text-sm font-semibold text-[#183B30]">No matching reservations</h3><p class="mt-1 text-sm text-[#6B7280]">Try changing your search or status filter.</p>
+
+        <div v-else-if="store.reservations.length === 0" class="px-5 py-14 text-center">
+          <CalendarDays :size="30" class="mx-auto text-[#9BAAA0]" />
+          <h3 class="mt-3 text-sm font-semibold text-[#183B30]">
+            No reservations found
+          </h3>
+          <p class="mt-1 text-sm text-[#6B7280]">
+            {{
+              selectedStatus !== 'all' || selectedPaymentStatus !== 'all'
+                ? 'Try changing your status filters.'
+                : 'Reservations will appear here when they are added.'
+            }}
+          </p>
         </div>
+
         <template v-else>
-          <ReservationTable :reservations="paginatedReservations" @view="viewReservation" @edit="editReservation" @cancel="requestAction($event, 'cancel')" @delete="requestAction($event, 'delete')" />
-          <footer class="flex flex-col gap-3 border-t border-[#E7EEE7] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <ReservationTable
+            :reservations="store.reservations"
+            @view="viewReservation"
+            @edit="editReservation"
+            @cancel="requestCancel"
+          />
+
+          <footer
+            v-if="!store.lookupActive"
+            class="flex flex-col gap-3 border-t border-[#E7EEE7] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+          >
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#6B7280]">
-              <span>Showing <strong class="font-semibold text-[#183B30]">{{ firstVisible }}–{{ lastVisible }}</strong> of <strong class="font-semibold text-[#183B30]">{{ filteredReservations.length }}</strong></span>
-              <label class="flex items-center gap-2">Rows per page<select v-model.number="itemsPerPage" class="rounded-md border border-[#DCE6DC] bg-white px-2 py-1.5 text-xs text-[#183B30] focus:outline-none focus:ring-2 focus:ring-[#174A3A]/15"><option :value="5">5</option><option :value="10">10</option><option :value="20">20</option></select></label>
+              <span>
+                Showing
+                <strong class="font-semibold text-[#183B30]">
+                  {{ store.pagination.from }}–{{ store.pagination.to }}
+                </strong>
+                of
+                <strong class="font-semibold text-[#183B30]">
+                  {{ store.pagination.total }}
+                </strong>
+              </span>
+              <label class="flex items-center gap-2">
+                Rows per page
+                <select
+                  v-model.number="itemsPerPage"
+                  class="rounded-md border border-[#DCE6DC] bg-white px-2 py-1.5 text-xs text-[#183B30] focus:outline-none focus:ring-2 focus:ring-[#174A3A]/15"
+                >
+                  <option :value="5">5</option>
+                  <option :value="10">10</option>
+                  <option :value="15">15</option>
+                  <option :value="20">20</option>
+                </select>
+              </label>
             </div>
             <div class="flex items-center gap-2 self-end sm:self-auto">
-              <button type="button" class="rounded-lg border border-[#DCE6DC] px-3 py-2 text-xs font-medium text-[#426451] hover:bg-[#F4F8F1] disabled:cursor-not-allowed disabled:opacity-40" :disabled="currentPage <= 1" @click="currentPage--">Previous</button>
-              <span class="min-w-20 text-center text-xs text-[#6B7280]">Page {{ currentPage }} of {{ totalPages }}</span>
-              <button type="button" class="rounded-lg border border-[#DCE6DC] px-3 py-2 text-xs font-medium text-[#426451] hover:bg-[#F4F8F1] disabled:cursor-not-allowed disabled:opacity-40" :disabled="currentPage >= totalPages" @click="currentPage++">Next</button>
+              <button
+                type="button"
+                class="rounded-lg border border-[#DCE6DC] px-3 py-2 text-xs font-medium text-[#426451] hover:bg-[#F4F8F1] disabled:cursor-not-allowed disabled:opacity-40"
+                :disabled="store.pagination.currentPage <= 1"
+                @click="goToPage(store.pagination.currentPage - 1)"
+              >
+                Previous
+              </button>
+              <span class="min-w-24 text-center text-xs text-[#6B7280]">
+                Page {{ store.pagination.currentPage }} of {{ store.pagination.lastPage }}
+              </span>
+              <button
+                type="button"
+                class="rounded-lg border border-[#DCE6DC] px-3 py-2 text-xs font-medium text-[#426451] hover:bg-[#F4F8F1] disabled:cursor-not-allowed disabled:opacity-40"
+                :disabled="store.pagination.currentPage >= store.pagination.lastPage"
+                @click="goToPage(store.pagination.currentPage + 1)"
+              >
+                Next
+              </button>
             </div>
           </footer>
         </template>
       </section>
     </div>
+
     <ReservationConfirmDialog
-      :open="Boolean(actionTarget)"
-      :busy="actionBusy"
-      :title="actionKind === 'cancel' ? 'Cancel this reservation?' : 'Delete this reservation?'"
-      :message="actionKind === 'cancel' ? `Cancel #RES-${String(actionTarget?.id ?? '').padStart(4, '0')} for ${actionTarget?.guestName}? The 30% deposit is non-refundable; payment history will be preserved.` : `Permanently delete #RES-${String(actionTarget?.id ?? '').padStart(4, '0')}? This is only allowed when no payment records exist.`"
-      :confirm-label="actionKind === 'cancel' ? 'Cancel reservation' : 'Delete reservation'"
-      :cancel-label="actionKind === 'cancel' ? 'Keep reservation' : 'Keep reservation'"
-      @cancel="closeAction"
-      @confirm="confirmAction"
+      :open="Boolean(cancelTarget)"
+      :busy="cancelBusy"
+      title="Cancel this reservation?"
+      :message="cancelDialogMessage"
+      confirm-label="Cancel reservation"
+      cancel-label="Keep reservation"
+      variant="danger"
+      @cancel="closeCancelDialog"
+      @confirm="confirmCancel"
+    />
+
+    <ReservationToast
+      :message="toastMessage"
+      :variant="toastVariant"
+      @dismiss="toastMessage = ''"
     />
   </section>
 </template>

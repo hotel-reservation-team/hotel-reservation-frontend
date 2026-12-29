@@ -10,7 +10,10 @@ import RoomTypeDetailView from "../views/admin/room-types/RoomTypeDetailView.vue
 import AdminDashboard from "../views/admin/AdminDashboard.vue";
 import DashboadStaff from "../views/staff/DashboadStaff.vue";
 import Adminlayout from "../Layouts/Adminlayout.vue";
-import AdminUser from "../views/admin/AdminUser.vue";
+import UserList from "../views/admin/users/UserList.vue";
+import CreateUser from "../views/admin/users/CreateUser.vue";
+import UserDetails from "../views/admin/users/UserDetails.vue";
+import EditUser from "../views/admin/users/EditUser.vue";
 import AdminReservation from "../views/admin/AdminReservation.vue";
 import AdminReport from "../views/admin/AdminReport.vue";
 import AdminSetting from "../views/admin/Setting/AdminSetting.vue";
@@ -69,7 +72,29 @@ const routes=[
             },
             {
                 path:'user',
-                component:AdminUser
+                redirect:'/admin/users'
+            },
+            {
+                path:'users',
+                name:'users',
+                component:UserList
+            },
+            {
+                path:'users/create',
+                name:'user-create',
+                component:CreateUser
+            },
+            {
+                path:'users/:id',
+                name:'user-detail',
+                component:UserDetails,
+                props:true,
+            },
+            {
+                path:'users/:id/edit',
+                name:'user-edit',
+                component:EditUser,
+                props:true,
             },
             {
                 path:'room-types',
