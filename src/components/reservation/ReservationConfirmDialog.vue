@@ -1,23 +1,44 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
-import { AlertTriangle, X } from 'lucide-vue-next';
+import { computed, onMounted, onUnmounted } from 'vue';
+import { AlertTriangle, CheckCircle2, LoaderCircle, X } from 'lucide-vue-next';
 
-defineProps<{
-  open: boolean;
-  busy?: boolean;
-  title?: string;
-  message?: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    busy?: boolean;
+    title?: string;
+    message?: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    variant?: 'danger' | 'primary';
+  }>(),
+  {
+    busy: false,
+    variant: 'danger',
+  }
+);
 
 const emit = defineEmits<{
   cancel: [];
   confirm: [];
 }>();
 
+const iconClasses = computed(() =>
+  props.variant === 'primary'
+    ? 'border-[#CDE7D2] bg-[#EFF5F0] text-[#174A3A]'
+    : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+);
+
+const confirmButtonClasses = computed(() =>
+  props.variant === 'primary'
+    ? 'bg-[#174A3A] hover:bg-[#103F31]'
+    : 'bg-[#B42323] hover:bg-[#991B1B]'
+);
+
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') emit('cancel');
+  if (event.key === 'Escape' && props.open && !props.busy) {
+    emit('cancel');
+  }
 }
 
 onMounted(() => window.addEventListener('keydown', onKeydown));
@@ -37,15 +58,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
       <div class="w-full max-w-md rounded-2xl border border-[#DCE6DC] bg-white p-6 shadow-xl">
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-start gap-3">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]">
-              <AlertTriangle :size="20" />
+            <span
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border"
+              :class="iconClasses"
+            >
+              <CheckCircle2 v-if="variant === 'primary'" :size="20" />
+              <AlertTriangle v-else :size="20" />
             </span>
             <div>
               <h2 id="reservation-confirm-title" class="text-lg font-semibold text-[#183B30]">
                 {{ title || 'Cancel this reservation?' }}
               </h2>
               <p class="mt-2 text-sm leading-5 text-[#6B7280]">
-                {{ message || 'The reservation status will change to Cancelled.' }}
+                {{ message || 'The reservation status will change to cancelled.' }}
               </p>
             </div>
           </div>
@@ -53,7 +78,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             type="button"
             :disabled="busy"
             aria-label="Close confirmation"
-            class="rounded p-1 text-[#6B7280] hover:bg-[#F4F8F1]"
+            class="rounded p-1 text-[#6B7280] hover:bg-[#F4F8F1] disabled:opacity-50"
             @click="emit('cancel')"
           >
             <X :size="18" />
@@ -64,7 +89,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
           <button
             type="button"
             :disabled="busy"
-            class="rounded-lg border border-[#DCE6DC] px-4 py-2 text-sm font-medium text-[#183B30] hover:bg-[#F4F8F1]"
+            class="rounded-lg border border-[#DCE6DC] px-4 py-2 text-sm font-medium text-[#183B30] hover:bg-[#F4F8F1] disabled:opacity-50"
             @click="emit('cancel')"
           >
             {{ cancelLabel || 'Keep reservation' }}
@@ -72,10 +97,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
           <button
             type="button"
             :disabled="busy"
-            class="rounded-lg bg-[#B42323] px-4 py-2 text-sm font-medium text-white hover:bg-[#991B1B] disabled:opacity-60"
+            class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+            :class="confirmButtonClasses"
             @click="emit('confirm')"
           >
-            {{ busy ? 'Working...' : (confirmLabel || 'Cancel reservation') }}
+            <LoaderCircle v-if="busy" :size="15" class="animate-spin" />
+            {{ busy ? 'Processing...' : (confirmLabel || 'Cancel reservation') }}
           </button>
         </div>
       </div>
