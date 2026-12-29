@@ -11,9 +11,8 @@ import type {
   UserValidationErrors,
 } from '../types/user';
 
-// Temporary flag so the User Management pages can be tested with mock data.
-// Set to `false` once the Laravel backend endpoints are confirmed in `.env`.
-export const USE_USER_MOCK = true;
+// Staff Management is now backed by the confirmed Laravel staff endpoints.
+export const USE_USER_MOCK = false;
 
 let mockUserStore: ManagedUser[] = MOCK_USERS.map((user) => ({ ...user }));
 let nextMockId = mockUserStore.length + 1;
@@ -23,23 +22,22 @@ const mockWait = (ms = 250): Promise<void> =>
 
 const cloneUser = (user: ManagedUser): ManagedUser => ({ ...user });
 
-// Configure these only after confirming the backend User Management API contract.
-// See docs/user-management-backend-handoff.md for the list of details to confirm.
-const USERS_ENDPOINT = import.meta.env.VITE_USERS_ENDPOINT?.trim() || '';
+const USERS_ENDPOINT =
+  import.meta.env.VITE_USERS_ENDPOINT?.trim() || '/admin/staff';
 const USERS_UPDATE_METHOD = (
-  import.meta.env.VITE_USERS_UPDATE_METHOD?.trim().toUpperCase() || ''
+  import.meta.env.VITE_USERS_UPDATE_METHOD?.trim().toUpperCase() || 'PATCH'
 ) as '' | 'PUT' | 'PATCH';
 const USERS_ACTIVATE_ENDPOINT =
-  import.meta.env.VITE_USERS_ACTIVATE_ENDPOINT?.trim() || '';
+  import.meta.env.VITE_USERS_ACTIVATE_ENDPOINT?.trim() || '/admin/staff/:id/status';
 const USERS_DEACTIVATE_ENDPOINT =
-  import.meta.env.VITE_USERS_DEACTIVATE_ENDPOINT?.trim() || '';
+  import.meta.env.VITE_USERS_DEACTIVATE_ENDPOINT?.trim() || '/admin/staff/:id/status';
 const USERS_STATUS_METHOD = (
-  import.meta.env.VITE_USERS_STATUS_METHOD?.trim().toUpperCase() || ''
+  import.meta.env.VITE_USERS_STATUS_METHOD?.trim().toUpperCase() || 'PATCH'
 ) as '' | 'PATCH' | 'POST' | 'PUT';
 const USERS_CREATE_ROLE = import.meta.env.VITE_USERS_CREATE_ROLE?.trim() || '';
 const USERS_SEND_PASSWORD_CONFIRMATION =
-  import.meta.env.VITE_USERS_SEND_PASSWORD_CONFIRMATION?.trim().toLowerCase() ===
-  'true';
+  import.meta.env.VITE_USERS_SEND_PASSWORD_CONFIRMATION?.trim().toLowerCase() !==
+  'false';
 
 type ApiRecord = Record<string, unknown>;
 
@@ -546,7 +544,11 @@ export async function activateUser(
   const { url, method } = resolveStatusEndpoint('activate', id);
 
   try {
-    const response = await api.request<unknown>({ url, method });
+    const response = await api.request<unknown>({
+      url,
+      method,
+      data: { is_active: true },
+    });
     return unwrapSingleUser(response.data);
   } catch (error) {
     throw toUserRequestError(error);
@@ -580,7 +582,11 @@ export async function deactivateUser(
   const { url, method } = resolveStatusEndpoint('deactivate', id);
 
   try {
-    const response = await api.request<unknown>({ url, method });
+    const response = await api.request<unknown>({
+      url,
+      method,
+      data: { is_active: false },
+    });
     return unwrapSingleUser(response.data);
   } catch (error) {
     throw toUserRequestError(error);
