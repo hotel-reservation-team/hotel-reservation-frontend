@@ -28,6 +28,7 @@ import ReservationDetail from "../components/reservation/ReservationDetail.vue";
 import EditReservation from "../components/reservation/EditReservation.vue";
 import ReservationPayment from "../components/reservation/ReservationPayment.vue";
 import CheckInView from "../views/admin/CheckInView.vue";
+import CheckOutView from "../views/admin/CheckOutView.vue";
 const routes=[
     {
         path:'/',
@@ -144,6 +145,10 @@ const routes=[
             {
                 path:'check-in',
                 component:CheckInView
+            },
+            {
+                path:'check-out',
+                component:CheckOutView
             },
           
             {

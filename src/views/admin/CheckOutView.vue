@@ -27,7 +27,13 @@ async function loadReservations(): Promise<void> {
   loading.value = true;
   loadError.value = '';
   try {
-    reservations.value = await reservationService.getAll();
+    const firstPage = await reservationService.list({ page: 1, per_page: 100, status: 'checked_in' });
+    const allReservations = [...firstPage.data];
+    for (let page = 2; page <= firstPage.meta.lastPage; page += 1) {
+      const nextPage = await reservationService.list({ page, per_page: 100, status: 'checked_in' });
+      allReservations.push(...nextPage.data);
+    }
+    reservations.value = allReservations;
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : 'Failed to load reservations.';
   } finally {
@@ -35,10 +41,10 @@ async function loadReservations(): Promise<void> {
   }
 }
 
-const checkedInReservations = computed(() => reservations.value.filter((item) => item.status === 'Checked In'));
+const checkedInReservations = computed(() => reservations.value.filter((item) => item.status === 'checked_in'));
 
 function isEligible(reservation: Reservation): boolean {
-  return reservation.status === 'Checked In' &&
+  return reservation.status === 'checked_in' &&
     reservation.paymentStatus?.trim().toLowerCase() === 'paid' &&
     reservation.remainingAmount === 0;
 }
@@ -98,9 +104,9 @@ async function confirmCheckout(): Promise<void> {
   if (!target || actionBusy.value || !isEligible(target)) return;
   actionBusy.value = true;
   try {
-    const result = await reservationService.checkOut(target.id);
+    await reservationService.checkOut(target.id);
     actionTarget.value = null;
-    showNotice(`Guest checked out successfully. Room ${result.roomStatus || 'status updated'}; housekeeping ${result.housekeepingStatus || 'status updated'}.`);
+    showNotice('Guest checked out successfully.');
     await loadReservations();
     if (loadError.value) showNotice(`Guest checked out successfully, but reservations could not refresh: ${loadError.value}`, 'error');
   } catch (error) {
@@ -113,9 +119,9 @@ async function confirmCheckout(): Promise<void> {
 
 <template>
   <section class="min-h-full bg-[#F4F8F1] text-[#183B30]">
-    <div class="mx-auto max-w-[1500px] space-y-6">
+    <div class="mx-auto min-w-0 max-w-[1500px] space-y-6">
       <header>
-        <h1 class="text-3xl font-bold tracking-tight text-[#0F3D2E]">Check-out Management</h1>
+        <h1 class="text-2xl font-bold tracking-tight text-[#0F3D2E] sm:text-3xl">Check-out Management</h1>
         <p class="mt-1 text-sm text-[#6B7280]">Manage guests who are checking out of the hotel.</p>
       </header>
 
@@ -138,7 +144,7 @@ async function confirmCheckout(): Promise<void> {
       <section class="overflow-hidden rounded-xl border border-[#DCE6DC] bg-white shadow-[0_4px_16px_rgba(24,59,48,0.035)]" aria-label="Checked-in guests">
         <div class="space-y-4 border-b border-[#E7EEE7] p-4 sm:p-5">
           <div class="flex flex-wrap items-end justify-between gap-2"><div><h2 class="text-base font-semibold text-[#183B30]">Active check-outs</h2><p class="mt-0.5 text-xs text-[#88948D]">Only currently checked-in guests are shown.</p></div><span class="text-xs font-medium text-[#6B7280]">{{ filteredReservations.length }} {{ filteredReservations.length === 1 ? 'guest' : 'guests' }}</span></div>
-          <div class="grid gap-3 md:grid-cols-[minmax(220px,1fr)_auto_auto]">
+          <div class="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto]">
             <label class="relative block"><span class="sr-only">Search guest, reservation code, or room number</span><Search :size="17" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280]" /><input v-model="searchQuery" type="search" placeholder="Search guest, reservation code, or room" class="w-full rounded-lg border border-[#DCE6DC] bg-white py-2.5 pl-9 pr-3 text-sm text-[#183B30] outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15" /></label>
             <label class="flex items-center gap-2 text-xs font-medium text-[#6B7280]">Payment<select v-model="paymentFilter" class="min-w-32 rounded-lg border border-[#DCE6DC] bg-white px-3 py-2.5 text-sm text-[#183B30]"><option>All</option><option>Paid</option><option>Pending</option></select></label>
             <label class="flex items-center gap-2 text-xs font-medium text-[#6B7280]">Eligibility<select v-model="eligibilityFilter" class="min-w-32 rounded-lg border border-[#DCE6DC] bg-white px-3 py-2.5 text-sm text-[#183B30]"><option>All</option><option value="Ready">Ready</option><option value="Not Ready">Not Ready</option></select></label>

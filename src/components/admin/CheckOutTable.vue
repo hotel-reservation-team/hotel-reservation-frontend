@@ -30,7 +30,7 @@ function isPaid(status?: string): boolean {
 </script>
 
 <template>
-  <div class="overflow-x-auto">
+  <div class="max-w-full overflow-x-auto overscroll-x-contain">
     <table class="w-full min-w-[1120px] text-left text-sm">
       <thead class="border-b border-[#E7EEE7] bg-[#FAFCFA] text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
         <tr>

@@ -184,8 +184,8 @@ function clearFilters(): void {
 </script>
 
 <template>
-  <section class="min-h-screen bg-[#F4F8F1] text-[#0F3D2E]">
-    <div class="mx-auto max-w-7xl space-y-6">
+  <section class="min-h-screen min-w-0 bg-[#F4F8F1] text-[#0F3D2E]">
+    <div class="mx-auto min-w-0 max-w-7xl space-y-6">
       <RoomTypePageHeader
         title="Room Type List"
         description="Organize room categories, guest capacity, inventory, and nightly rates."
@@ -194,7 +194,7 @@ function clearFilters(): void {
           <button
             type="button"
             @click="goToCreate"
-            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 mt-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0F3D2E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174A3A]"
+            class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 mt-0 sm:mt-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0F3D2E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174A3A]"
           >
             <Plus class="h-4 w-4" aria-hidden="true" />
             <span>Add Room Type</span>
@@ -209,7 +209,7 @@ function clearFilters(): void {
       </RoomTypeNotice>
       <RoomTypeNotice v-if="successMessage" tone="success" :message="successMessage" />
 
-      <div v-if="loading" class="grid grid-cols-1 gap-5 md:grid-cols-3">
+      <div v-if="loading" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
         <div
           v-for="n in 3"
           :key="n"
@@ -262,7 +262,7 @@ function clearFilters(): void {
             <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#174A3A] ring-1 ring-[#DCE6DC]">{{ total }} types</span>
           </div>
 
-          <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
             <article
               v-for="item in roomTypes"
               :key="item.id"
@@ -286,7 +286,7 @@ function clearFilters(): void {
 
                 <div class="p-4">
                   <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-base font-semibold text-[#0F3D2E]">{{ item.name }}</h3>
+                    <h3 class="min-w-0 break-words text-base font-semibold text-[#0F3D2E]">{{ item.name }}</h3>
                     <span class="rounded border border-[#DCE6DC] bg-[#F4F8F1] px-2 py-0.5 font-mono text-[11px] font-medium text-[#174A3A]">
                       {{ item.code }}
                     </span>
@@ -300,7 +300,7 @@ function clearFilters(): void {
                     <p class="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
                       Facilities
                     </p>
-                    <p class="mt-0.5 text-xs text-[#0F3D2E]">
+                    <p class="mt-0.5 break-words text-xs text-[#0F3D2E]">
                       {{ item.facilities.join(' · ') || 'None' }}
                     </p>
                   </div>
@@ -464,7 +464,7 @@ function clearFilters(): void {
           >
             No room types found for these filters.
           </div>
-          <div v-else class="overflow-x-auto">
+          <div v-else class="max-w-full overflow-x-auto overscroll-x-contain">
             <table class="w-full min-w-[900px] border-collapse text-left text-sm">
               <thead>
                 <tr class="border-b border-[#DCE6DC] bg-[#F4F8F1] text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">

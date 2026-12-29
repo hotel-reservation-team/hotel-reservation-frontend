@@ -205,7 +205,7 @@ function goBack(): void {
       <div v-else class="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <form
           @submit.prevent="handleSubmit"
-          class="space-y-4 rounded-xl border border-[#DCE6DC] bg-white p-6 lg:col-span-8"
+          class="space-y-4 rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-6 lg:col-span-8"
         >
           <h2 class="text-lg font-bold text-[#0F3D2E]">Room details</h2>
 
@@ -332,19 +332,19 @@ function goBack(): void {
             />
           </div>
 
-          <div class="flex items-center justify-end gap-3 border-t border-[#EEF3EE] pt-4">
+          <div class="flex flex-col gap-2 border-t border-[#EEF3EE] pt-4 sm:flex-row sm:justify-end sm:gap-3">
             <button
               type="button"
               :disabled="submitting"
               @click="goBack"
-              class="rounded-lg border border-[#DCE6DC] bg-white px-4 py-2 text-xs font-semibold text-[#0F3D2E] transition hover:bg-[#F4F8F1] disabled:opacity-50"
+              class="w-full rounded-lg border border-[#DCE6DC] bg-white px-4 py-2 text-xs font-semibold sm:w-auto text-[#0F3D2E] transition hover:bg-[#F4F8F1] disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               :disabled="submitting || loadingRoomTypes || roomTypeOptions.length === 0"
-              class="rounded-lg bg-[#174A3A] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0F3D2E] disabled:opacity-50"
+              class="w-full rounded-lg bg-[#174A3A] px-4 py-2 text-xs font-semibold sm:w-auto text-white transition hover:bg-[#0F3D2E] disabled:opacity-50"
             >
               {{
                 submitting
@@ -358,7 +358,7 @@ function goBack(): void {
         </form>
 
         <!-- Right Card: Room Status Guide -->
-        <aside class="self-start rounded-xl border border-[#DCE6DC] bg-white p-6 lg:col-span-4">
+        <aside class="self-start rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-6 lg:col-span-4">
           <h2 class="text-lg font-bold text-[#0F3D2E]">Room status guide</h2>
 
           <dl class="mt-4 space-y-3.5 text-xs">

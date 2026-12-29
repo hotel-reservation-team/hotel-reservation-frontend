@@ -14,9 +14,6 @@ import type {
 } from '../types/reservation';
 
 const RESERVATIONS_ENDPOINT = '/operations/reservations';
-const RESERVATION_LOOKUP_ENDPOINT =
-  import.meta.env.VITE_RESERVATION_LOOKUP_ENDPOINT ||
-  `${RESERVATIONS_ENDPOINT}/lookup`;
 
 export interface CheckInResult {
   reservationStatus: string;
@@ -293,9 +290,7 @@ export const reservationService = {
       throw new ApiRequestError('Enter a reservation code to search.', 422);
     }
     try {
-      const response = await api.get<unknown>(RESERVATION_LOOKUP_ENDPOINT, {
-        params: { reservation_code: trimmed },
-      });
+      const response = await api.get<unknown>(`${RESERVATIONS_ENDPOINT}/lookup/${encodeURIComponent(trimmed)}`);
       const record = unwrapReservationRecord(response.data);
       if (Array.isArray(record)) {
         if (!record.length) {
@@ -346,6 +341,19 @@ export const reservationService = {
         roomStatus: asText(room.status),
         checkedInAt: asText(payload.checked_in_at),
       };
+    } catch (error) {
+      throw toApiRequestError(error, 'reservation');
+    }
+  },
+
+  async checkOut(reservationId: number): Promise<void> {
+    if (!Number.isSafeInteger(reservationId) || reservationId <= 0) {
+      throw new ApiRequestError('A valid reservation ID is required to check out.', 400);
+    }
+    try {
+      await api.post(
+        `/admin/reservations/${encodeURIComponent(String(reservationId))}/check-out`
+      );
     } catch (error) {
       throw toApiRequestError(error, 'reservation');
     }
