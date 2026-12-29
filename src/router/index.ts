@@ -123,7 +123,8 @@ const routes=[
           
             {
                 path:'reservation',
-                component:AdminReservation
+                component:AdminReservation,
+                meta:{role:['admin','receptionist']}
             },
             {
                 path:'reservation/create',
@@ -203,7 +204,12 @@ router.beforeEach((to) => {
     }
 
     const requiredRole = to.meta.role;
-    if (typeof requiredRole === 'string' && authStore.user.role.toLowerCase() !== requiredRole.toLowerCase()) {
+    const allowedRoles = Array.isArray(requiredRole) ? requiredRole : [requiredRole];
+    const userRole = authStore.user.role.toLowerCase();
+    if (
+        allowedRoles.some((role) => typeof role === 'string') &&
+        !allowedRoles.some((role) => typeof role === 'string' && role.toLowerCase() === userRole)
+    ) {
         return authStore.user.role.toLowerCase() === 'admin'
             ? '/admin/dashboard'
             : '/staff/staffdashboard';
