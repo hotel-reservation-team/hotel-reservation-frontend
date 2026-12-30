@@ -77,7 +77,6 @@ const logoUrl = new URL('../../assets/serey-logo-horizontal.svg', import.meta.ur
 const navigationItems = [
   { label: 'Overview', to: '/admin/dashboard', icon: LayoutGrid },
   { label: 'User Management', to: '/admin/users', icon: UsersRound },
-  { label: 'Staff Management', to: '/admin/user', icon: UsersRound },
   { label: 'Room Types', to: '/admin/room-types', icon: ClipboardList },
   { label: 'Rooms', to: '/admin/rooms', icon: Bed },
   { label: 'Nightly Rates', to: '/admin/nightrate', icon: Banknote },
