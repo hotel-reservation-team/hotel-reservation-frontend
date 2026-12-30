@@ -339,7 +339,7 @@ export const reservationService = {
       return {
         reservationStatus: asText(reservation.status),
         roomStatus: asText(room.status),
-        checkedInAt: asText(payload.checked_in_at),
+        checkedInAt: asText(payload.checked_in_at ?? reservation.checked_in_at),
       };
     } catch (error) {
       throw toApiRequestError(error, 'reservation');

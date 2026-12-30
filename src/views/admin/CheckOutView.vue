@@ -84,6 +84,12 @@ const lastVisible = computed(() => Math.min(currentPage.value * itemsPerPage.val
 watch([searchQuery, paymentFilter, eligibilityFilter, itemsPerPage], () => { currentPage.value = 1; });
 watch(totalPages, (pages) => { if (currentPage.value > pages) currentPage.value = pages; });
 
+function clearFilters(): void {
+  searchQuery.value = '';
+  paymentFilter.value = 'All';
+  eligibilityFilter.value = 'All';
+}
+
 function showNotice(message: string, type: 'success' | 'error' = 'success'): void {
   notice.value = message;
   noticeType.value = type;
@@ -144,10 +150,11 @@ async function confirmCheckout(): Promise<void> {
       <section class="overflow-hidden rounded-xl border border-[#DCE6DC] bg-white shadow-[0_4px_16px_rgba(24,59,48,0.035)]" aria-label="Checked-in guests">
         <div class="space-y-4 border-b border-[#E7EEE7] p-4 sm:p-5">
           <div class="flex flex-wrap items-end justify-between gap-2"><div><h2 class="text-base font-semibold text-[#183B30]">Active check-outs</h2><p class="mt-0.5 text-xs text-[#88948D]">Only currently checked-in guests are shown.</p></div><span class="text-xs font-medium text-[#6B7280]">{{ filteredReservations.length }} {{ filteredReservations.length === 1 ? 'guest' : 'guests' }}</span></div>
-          <div class="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto]">
-            <label class="relative block"><span class="sr-only">Search guest, reservation code, or room number</span><Search :size="17" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280]" /><input v-model="searchQuery" type="search" placeholder="Search guest, reservation code, or room" class="w-full rounded-lg border border-[#DCE6DC] bg-white py-2.5 pl-9 pr-3 text-sm text-[#183B30] outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15" /></label>
-            <label class="flex items-center gap-2 text-xs font-medium text-[#6B7280]">Payment<select v-model="paymentFilter" class="min-w-32 rounded-lg border border-[#DCE6DC] bg-white px-3 py-2.5 text-sm text-[#183B30]"><option>All</option><option>Paid</option><option>Pending</option></select></label>
-            <label class="flex items-center gap-2 text-xs font-medium text-[#6B7280]">Eligibility<select v-model="eligibilityFilter" class="min-w-32 rounded-lg border border-[#DCE6DC] bg-white px-3 py-2.5 text-sm text-[#183B30]"><option>All</option><option value="Ready">Ready</option><option value="Not Ready">Not Ready</option></select></label>
+          <div class="grid min-w-0 grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(260px,1fr)_minmax(170px,auto)_minmax(190px,auto)_auto]">
+            <label class="relative block min-w-0"><span class="mb-1.5 block text-xs font-medium text-[#52645A]">Search reservations</span><span class="sr-only">Search guest, reservation code, or room number</span><Search :size="17" class="pointer-events-none absolute left-3 top-[calc(50%+0.35rem)] -translate-y-1/2 text-[#6B7280]" /><input v-model="searchQuery" type="search" placeholder="Guest, reservation ID, or room" class="w-full rounded-lg border border-[#DCE6DC] bg-white py-2.5 pl-9 pr-3 text-sm text-[#183B30] outline-none transition-shadow placeholder:text-[#9AA69E] focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15" /></label>
+            <label class="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-[#52645A]">Payment status<select v-model="paymentFilter" class="w-full rounded-lg border border-[#DCE6DC] bg-white px-3 py-2.5 text-sm text-[#183B30] outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"><option>All</option><option>Paid</option><option>Pending</option></select></label>
+            <label class="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-[#52645A]">Checkout eligibility<select v-model="eligibilityFilter" class="w-full rounded-lg border border-[#DCE6DC] bg-white px-3 py-2.5 text-sm text-[#183B30] outline-none focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/15"><option>All</option><option value="Ready">Ready</option><option value="Not Ready">Not Ready</option></select></label>
+            <button type="button" :disabled="!searchQuery && paymentFilter === 'All' && eligibilityFilter === 'All'" class="inline-flex h-[42px] items-center justify-center gap-2 rounded-lg border border-[#DCE6DC] px-3 text-sm font-medium text-[#426451] transition-colors hover:bg-[#F4F8F1] disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-2 xl:col-span-1" @click="clearFilters"><X :size="15" />Clear filters</button>
           </div>
         </div>
 
