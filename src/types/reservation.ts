@@ -7,7 +7,7 @@ import type {
 
 export type { PaymentMethod, PaymentStatus, ReservationPayment };
 
-export type ReservationStatus = 'pending' | 'confirmed' | 'cancelled';
+export type ReservationStatus = 'pending' | 'confirmed' | 'cancelled' | 'checked_in' | 'checked_out';
 
 export interface ReservationRoomApiRecord {
   id?: number;

@@ -43,13 +43,13 @@ onUnmounted(() => {
   <Teleport to="body">
     <div
       v-if="roomType"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3D2E]/45 p-4 backdrop-blur-[1px]"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3D2E]/45 p-3 backdrop-blur-[1px] sm:p-4"
       role="dialog"
       aria-modal="true"
       :aria-labelledby="'delete-modal-title'"
       @click.self="!submitting && emit('cancel')"
     >
-      <div class="w-full max-w-lg rounded-2xl border border-[#DCE6DC] bg-white p-6 shadow-xl">
+      <div class="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#DCE6DC] bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
         <!-- Top Row: Warning Badge + Title + Close Button -->
         <div class="flex items-start justify-between gap-4">
           <div class="flex items-start gap-3.5">

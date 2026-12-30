@@ -15,10 +15,29 @@ import type {
 
 const RESERVATIONS_ENDPOINT = '/operations/reservations';
 
+export interface CheckInResult {
+  reservationStatus: string;
+  roomStatus: string;
+  checkedInAt: string;
+}
+
+// The check-in API has separate documentation from the operations API. Keep
+// this route in one place until the backend confirms whether it will change.
+const CHECK_IN_ENDPOINT = (reservationCode: string): string =>
+  `/admin/reservations/${encodeURIComponent(reservationCode)}/check-in`;
+
+interface ReservationPage {
+  data: unknown[];
+  last_page?: number;
+  total?: number;
+  per_page?: number;
+}
 const ALLOWED_RESERVATION_STATUSES: ReadonlySet<string> = new Set([
   'pending',
   'confirmed',
   'cancelled',
+  'checked_in',
+  'checked_out',
 ]);
 
 const ALLOWED_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
@@ -301,6 +320,42 @@ export const reservationService = {
         `${RESERVATIONS_ENDPOINT}/${encodeURIComponent(normalizedId)}`
       );
       return normalizeReservation(unwrapReservationRecord(response.data));
+    } catch (error) {
+      throw toApiRequestError(error, 'reservation');
+    }
+  },
+
+    async checkIn(
+    reservationCode: string,
+    identityVerified: boolean
+  ): Promise<CheckInResult> {
+    const code = reservationCode.trim();
+    if (!code) throw new ApiRequestError('A reservation code is required to check in.', 422);
+    try {
+      const response = await api.post<unknown>(CHECK_IN_ENDPOINT(code), {
+        identity_verified: identityVerified,
+      });
+      const payload = asRecord(asRecord(response.data).data);
+      const reservation = asRecord(payload.reservation);
+      const room = asRecord(payload.room);
+      return {
+        reservationStatus: asText(reservation.status),
+        roomStatus: asText(room.status),
+        checkedInAt: asText(payload.checked_in_at ?? reservation.checked_in_at),
+      };
+    } catch (error) {
+      throw toApiRequestError(error, 'reservation');
+    }
+  },
+
+  async checkOut(reservationId: number): Promise<void> {
+    if (!Number.isSafeInteger(reservationId) || reservationId <= 0) {
+      throw new ApiRequestError('A valid reservation ID is required to check out.', 400);
+    }
+    try {
+      await api.post(
+        `/admin/reservations/${encodeURIComponent(String(reservationId))}/check-out`
+      );
     } catch (error) {
       throw toApiRequestError(error, 'reservation');
     }

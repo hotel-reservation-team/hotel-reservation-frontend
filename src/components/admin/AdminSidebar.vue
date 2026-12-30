@@ -58,12 +58,13 @@
 
 <script setup lang="ts">
 import {
-  Banknote,
+  ShieldCheck,
   Bed,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
   ClipboardList,
   LayoutGrid,
+  LogOut,
   Settings,
   UsersRound,
   X,
@@ -79,7 +80,8 @@ const navigationItems = [
   { label: 'User Management', to: '/admin/users', icon: UsersRound },
   { label: 'Room Types', to: '/admin/room-types', icon: ClipboardList },
   { label: 'Rooms', to: '/admin/rooms', icon: Bed },
-  { label: 'Nightly Rates', to: '/admin/nightrate', icon: Banknote },
+  { label: 'Check-in', to: '/admin/check-in', icon: ShieldCheck },
+  { label: 'Check-out', to: '/admin/check-out', icon: LogOut },
   { label: 'Reservations', to: '/admin/reservation', icon: CalendarDays },
   { label: 'Reports', to: '/admin/report', icon: ChartNoAxesColumnIncreasing },
   { label: 'Settings', to: '/admin/setting', icon: Settings },

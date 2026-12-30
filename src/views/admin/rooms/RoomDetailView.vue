@@ -60,7 +60,7 @@ function goToEdit(): void {
 
 <template>
   <section class="bg-transparent text-[#0F3D2E]">
-    <div class="mx-auto max-w-7xl space-y-6">
+    <div class="mx-auto min-w-0 max-w-7xl space-y-6">
       <!-- Header -->
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -75,7 +75,7 @@ function goToEdit(): void {
           </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             @click="goBack"
@@ -121,7 +121,7 @@ function goToEdit(): void {
       <template v-else>
         <!-- Top Split: Room Info + Current Availability -->
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div class="rounded-xl border border-[#DCE6DC] bg-white p-6 lg:col-span-8">
+          <div class="rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-6 lg:col-span-8">
             <p class="text-[11px] font-bold uppercase tracking-wider text-[#174A3A]">
               Property inventory / {{ room.roomTypeCode }}
             </p>
@@ -167,12 +167,12 @@ function goToEdit(): void {
               </div>
               <div class="flex items-center justify-between gap-6 pt-3">
                 <dt class="shrink-0 text-[#6B7280]">Room description</dt>
-                <dd class="text-right font-medium text-[#0F3D2E]">{{ room.description }}</dd>
+                <dd class="min-w-0 break-words text-right font-medium text-[#0F3D2E]">{{ room.description }}</dd>
               </div>
             </dl>
           </div>
 
-          <div class="rounded-xl border border-[#DCE6DC] bg-white p-6 lg:col-span-4">
+          <div class="rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-6 lg:col-span-4">
             <h2 class="text-lg font-bold text-[#0F3D2E]">Current availability</h2>
 
             <dl class="mt-4 divide-y divide-[#EEF3EE] text-sm">
@@ -203,16 +203,16 @@ function goToEdit(): void {
         </div>
 
         <!-- Room History Card -->
-        <div class="rounded-xl border border-[#DCE6DC] bg-white p-6">
+        <div class="rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-6">
           <h2 class="text-lg font-bold text-[#0F3D2E]">Room history</h2>
 
           <div class="mt-4 divide-y divide-[#EEF3EE]">
             <div
               v-for="item in room.history"
               :key="item.id"
-              class="flex items-center justify-between gap-4 py-3.5"
+              class="flex flex-wrap items-center justify-between gap-3 py-3.5"
             >
-              <div class="flex items-center gap-3.5">
+              <div class="flex min-w-0 items-center gap-3.5">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5ECE5] bg-[#F6F9F4] text-[#174A3A]">
                   <Check v-if="item.eventType === 'check'" class="h-4 w-4" />
                   <LogOut v-else-if="item.eventType === 'checkout'" class="h-4 w-4" />
