@@ -14,9 +14,6 @@ import type {
 } from '../types/reservation';
 
 const RESERVATIONS_ENDPOINT = '/operations/reservations';
-const RESERVATION_LOOKUP_ENDPOINT =
-  import.meta.env.VITE_RESERVATION_LOOKUP_ENDPOINT ||
-  `${RESERVATIONS_ENDPOINT}/lookup`;
 
 const ALLOWED_RESERVATION_STATUSES: ReadonlySet<string> = new Set([
   'pending',
@@ -274,9 +271,9 @@ export const reservationService = {
       throw new ApiRequestError('Enter a reservation code to search.', 422);
     }
     try {
-      const response = await api.get<unknown>(RESERVATION_LOOKUP_ENDPOINT, {
-        params: { reservation_code: trimmed },
-      });
+      const response = await api.get<unknown>(
+        `${RESERVATIONS_ENDPOINT}/lookup/${encodeURIComponent(trimmed)}`
+      );
       const record = unwrapReservationRecord(response.data);
       if (Array.isArray(record)) {
         if (!record.length) {
