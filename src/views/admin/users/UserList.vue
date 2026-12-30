@@ -53,6 +53,22 @@ const hasFilters = computed(() =>
   Boolean(searchQuery.value.trim() || selectedStatus.value !== 'ALL')
 );
 
+const visibleUsers = computed(() => {
+  const search = searchQuery.value.trim().toLowerCase();
+
+  return users.value.filter((user) => {
+    const matchesSearch =
+      !search ||
+      user.name.toLowerCase().includes(search) ||
+      user.email.toLowerCase().includes(search);
+    const matchesStatus =
+      selectedStatus.value === 'ALL' ||
+      user.isActive === (selectedStatus.value === 'active');
+
+    return matchesSearch && matchesStatus;
+  });
+});
+
 const rangeStart = computed(() =>
   total.value === 0 ? 0 : (currentPage.value - 1) * perPage.value + 1
 );
@@ -366,7 +382,7 @@ async function confirmStatusChange(): Promise<void> {
         </div>
 
         <div
-          v-else-if="!error && users.length === 0"
+          v-else-if="!error && visibleUsers.length === 0"
           class="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-[#DCE6DC] bg-[#F4F8F1]/60 p-6 text-center sm:p-8"
         >
           <h3 class="text-lg font-semibold text-[#0F3D2E]">
@@ -392,8 +408,8 @@ async function confirmStatusChange(): Promise<void> {
 
         <!-- Table -->
         <UserTable
-          v-else-if="users.length > 0"
-          :users="users"
+          v-else-if="visibleUsers.length > 0"
+          :users="visibleUsers"
           :busy-user-id="busyUserId"
           @view="goToDetails"
           @edit="goToEdit"

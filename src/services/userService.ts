@@ -103,6 +103,14 @@ function normalizeUserStatus(item: ApiRecord): ManagedUserStatus {
   if (item.is_active === 1 || item.is_active === '1') return 'active';
   if (item.is_active === 0 || item.is_active === '0') return 'inactive';
 
+  if (typeof item.is_active === 'string') {
+    const activeValue = item.is_active.trim().toLowerCase();
+    if (activeValue === 'true') return 'active';
+    if (activeValue === 'false') return 'inactive';
+    if (activeValue === '1') return 'active';
+    if (activeValue === '0') return 'inactive';
+  }
+
   const rawStatus = toText(item.status).trim().toLowerCase();
   if (rawStatus === 'active' || rawStatus === 'enabled') return 'active';
   if (rawStatus === 'inactive' || rawStatus === 'disabled' || rawStatus === 'deactivated') {

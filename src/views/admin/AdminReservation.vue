@@ -21,6 +21,28 @@ const itemsPerPage = ref(10);
 const cancelTarget = ref<Reservation | null>(null);
 const cancelBusy = ref(false);
 
+// Keep the store's API response intact and derive the rows shown in the table.
+// The API list endpoint is still asked to filter as before, while this computed
+// check makes the displayed rows respond correctly even if it returns extras.
+const filteredReservations = computed(() => {
+  const statusFilter = selectedStatus.value;
+  const paymentFilter = selectedPaymentStatus.value;
+
+  return store.reservations.filter((reservation) => {
+    const reservationStatus = (reservation.rawStatus ?? reservation.status)
+      .trim()
+      .toLowerCase();
+    const paymentStatus = (reservation.rawPaymentStatus ?? reservation.paymentStatus)
+      .trim()
+      .toLowerCase();
+
+    return (
+      (statusFilter === 'all' || reservationStatus === statusFilter) &&
+      (paymentFilter === 'all' || paymentStatus === paymentFilter)
+    );
+  });
+});
+
 const toastMessage = ref('');
 const toastVariant = ref<ToastVariant>('success');
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -268,23 +290,25 @@ const cancelDialogMessage = computed(() => {
           </button>
         </div>
 
-        <div v-else-if="store.reservations.length === 0" class="px-5 py-14 text-center">
+        <div v-else-if="filteredReservations.length === 0" class="px-5 py-14 text-center">
           <CalendarDays :size="30" class="mx-auto text-[#9BAAA0]" />
           <h3 class="mt-3 text-sm font-semibold text-[#183B30]">
-            No reservations found
+            {{ store.lookupActive ? 'No matching reservations' : 'No reservations found' }}
           </h3>
           <p class="mt-1 text-sm text-[#6B7280]">
             {{
-              selectedStatus !== 'all' || selectedPaymentStatus !== 'all'
-                ? 'Try changing your status filters.'
-                : 'Reservations will appear here when they are added.'
+              store.reservations.length > 0
+                ? 'No reservations match the selected filters.'
+                : selectedStatus !== 'all' || selectedPaymentStatus !== 'all'
+                  ? 'Try changing your status filters.'
+                  : 'Reservations will appear here when they are added.'
             }}
           </p>
         </div>
 
         <template v-else>
           <ReservationTable
-            :reservations="store.reservations"
+            :reservations="filteredReservations"
             @view="viewReservation"
             @edit="editReservation"
             @cancel="requestCancel"
