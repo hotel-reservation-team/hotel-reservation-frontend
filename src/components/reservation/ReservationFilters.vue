@@ -41,7 +41,6 @@
         <span class="whitespace-nowrap">Payment</span>
         <select
           :value="selectedPaymentStatus"
-          :disabled="lookupActive"
           aria-label="Filter by payment status"
           class="min-w-36 rounded-lg border border-[#DCE6DC] bg-white px-3 py-2.5 text-sm text-[#183B30] focus:border-[#174A3A] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F4F8F1]"
           @change="onPaymentStatusChange"
@@ -56,7 +55,6 @@
         <span class="whitespace-nowrap">Status</span>
         <select
           :value="selectedStatus"
-          :disabled="lookupActive"
           aria-label="Filter by reservation status"
           class="min-w-36 rounded-lg border border-[#DCE6DC] bg-white px-3 py-2.5 text-sm text-[#183B30] focus:border-[#174A3A] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F4F8F1]"
             @change="onStatusChange"

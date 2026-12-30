@@ -53,6 +53,22 @@ const hasFilters = computed(() =>
   Boolean(searchQuery.value.trim() || selectedStatus.value !== 'ALL')
 );
 
+const visibleUsers = computed(() => {
+  const search = searchQuery.value.trim().toLowerCase();
+
+  return users.value.filter((user) => {
+    const matchesSearch =
+      !search ||
+      user.name.toLowerCase().includes(search) ||
+      user.email.toLowerCase().includes(search);
+    const matchesStatus =
+      selectedStatus.value === 'ALL' ||
+      user.isActive === (selectedStatus.value === 'active');
+
+    return matchesSearch && matchesStatus;
+  });
+});
+
 const rangeStart = computed(() =>
   total.value === 0 ? 0 : (currentPage.value - 1) * perPage.value + 1
 );
@@ -261,15 +277,15 @@ async function confirmStatusChange(): Promise<void> {
         </template>
       </RoomTypeNotice>
 
-      <div class="rounded-2xl border border-[#DCE6DC] bg-white p-4 shadow-sm sm:p-6">
-        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div class="rounded-2xl border border-[#DCE6DC] bg-white p-4 shadow-sm sm:p-5">
+        <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 class="text-base font-semibold text-[#0F3D2E]">User List</h2>
-            <p class="text-xs text-[#6B7280]">
+            <h2 class="text-lg font-semibold text-[#0F3D2E] sm:text-xl">User List</h2>
+            <p class="mt-0.5 text-sm text-[#6B7280]">
               Receptionist accounts authorized to access the hotel staff workspace.
             </p>
           </div>
-          <label class="block w-full text-xs font-medium text-[#174A3A] sm:w-auto">
+          <label class="block w-full text-sm font-medium text-[#174A3A] sm:w-auto">
             <span class="mb-1.5 block">Display per page</span>
             <select
               v-model.number="perPage"
@@ -284,11 +300,11 @@ async function confirmStatusChange(): Promise<void> {
         </div>
 
         <!-- Search and status filter -->
-        <div class="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-[#DCE6DC] bg-[#F4F8F1] p-3 sm:grid-cols-12 sm:p-4">
+        <div class="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-[#DCE6DC] bg-[#F4F8F1] p-3 sm:grid-cols-12 sm:p-4">
           <div class="sm:col-span-7 lg:col-span-8">
             <label
               for="user-search"
-              class="mb-1.5 block text-xs font-medium text-[#174A3A]"
+              class="mb-1.5 block text-sm font-medium text-[#174A3A]"
             >
               Search users
             </label>
@@ -303,7 +319,7 @@ async function confirmStatusChange(): Promise<void> {
                 type="search"
                 placeholder="Search by name or email..."
                 aria-label="Search users by name or email"
-                class="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white pl-9 pr-3 text-sm text-[#0F3D2E] outline-none transition placeholder:text-[#6B7280] focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/10"
+                class="h-11 w-full rounded-lg border border-[#D1D5DB] bg-white pl-9 pr-3 text-base text-[#0F3D2E] outline-none transition placeholder:text-[#6B7280] focus:border-[#174A3A] focus:ring-2 focus:ring-[#174A3A]/10"
               />
             </div>
           </div>
@@ -311,7 +327,7 @@ async function confirmStatusChange(): Promise<void> {
           <div class="sm:col-span-5 lg:col-span-4">
             <label
               for="user-status-filter"
-              class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#174A3A]"
+              class="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-[#174A3A]"
             >
               <CircleDot class="h-3.5 w-3.5 text-[#6B7280]" aria-hidden="true" />
               Account status
@@ -366,13 +382,13 @@ async function confirmStatusChange(): Promise<void> {
         </div>
 
         <div
-          v-else-if="!error && users.length === 0"
-          class="rounded-xl border border-dashed border-[#DCE6DC] bg-[#F4F8F1]/60 p-6 text-center sm:p-10"
+          v-else-if="!error && visibleUsers.length === 0"
+          class="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-[#DCE6DC] bg-[#F4F8F1]/60 p-6 text-center sm:p-8"
         >
-          <h3 class="text-base font-semibold text-[#0F3D2E]">
+          <h3 class="text-lg font-semibold text-[#0F3D2E]">
             {{ hasFilters ? 'No matching users found' : 'No receptionist accounts yet' }}
           </h3>
-          <p class="mt-1 text-sm text-[#6B7280]">
+          <p class="mt-1 text-base text-[#6B7280]">
             {{
               hasFilters
                 ? 'Try adjusting your search keywords or status filter.'
@@ -388,21 +404,12 @@ async function confirmStatusChange(): Promise<void> {
             <X class="h-4 w-4" aria-hidden="true" />
             Clear filters
           </button>
-          <button
-            v-else
-            type="button"
-            class="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0F3D2E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174A3A]"
-            @click="goToCreate"
-          >
-            <Plus class="h-4 w-4" aria-hidden="true" />
-            Create User
-          </button>
         </div>
 
         <!-- Table -->
         <UserTable
-          v-else-if="users.length > 0"
-          :users="users"
+          v-else-if="visibleUsers.length > 0"
+          :users="visibleUsers"
           :busy-user-id="busyUserId"
           @view="goToDetails"
           @edit="goToEdit"

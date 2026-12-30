@@ -153,7 +153,7 @@ function userInitials(name: string): string {
           <th class="px-4 py-3">Role</th>
           <th class="px-4 py-3">Account Status</th>
           <th class="px-4 py-3">Created Date</th>
-          <th class="rounded-r-lg px-4 py-3 text-right">Actions</th>
+          <th class="rounded-r-lg px-4 py-3 text-center align-middle">Actions</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-[#DCE6DC]">
@@ -182,8 +182,8 @@ function userInitials(name: string): string {
           <td class="px-4 py-3.5 text-[#6B7280] whitespace-nowrap">
             {{ formatDate(user.createdAt) }}
           </td>
-          <td class="py-3.5 pl-4 pr-4">
-            <div class="flex items-center justify-end gap-1.5">
+          <td class="px-4 py-3.5 align-middle text-center">
+            <div class="flex items-center justify-center gap-1.5">
               <button
                 type="button"
                 :aria-label="`View details for ${user.name}`"

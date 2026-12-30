@@ -301,15 +301,15 @@ async function confirmCancellation(): Promise<void> {
         <!-- Header card with code, separated statuses, and actions -->
         <section class="rounded-xl border border-[#E3EBE5] bg-white p-4 shadow-[0_4px_16px_rgba(24,59,48,0.035)] sm:p-6">
           <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
+            <div class="min-w-0">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-[#88948D]">
                 Reservation Code
               </p>
-              <p class="mt-1 font-mono text-xl font-semibold text-[#174A3A]">
+              <p class="mt-1 break-all font-mono text-xl font-semibold text-[#174A3A]">
                 {{ reservationCode }}
               </p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
               <div class="flex items-center gap-1.5">
                 <span class="text-xs text-[#88948D]">Reservation:</span>
                 <ReservationStatus
@@ -324,18 +324,18 @@ async function confirmCancellation(): Promise<void> {
                   :raw-status="reservation.rawPaymentStatus"
                 />
               </div>
-              <span v-if="reservation.createdAt" class="text-xs text-[#6B7280]">
+              <span v-if="reservation.createdAt" class="break-words text-xs text-[#6B7280]">
                 Created {{ formatDisplayDate(reservation.createdAt, 'long') }}
               </span>
             </div>
           </div>
 
-          <div class="mt-5 flex w-full flex-wrap justify-end gap-2 border-t border-[#E7EEE7] pt-4">
+          <div class="mt-5 flex w-full flex-col gap-2 border-t border-[#E7EEE7] pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
             <button
               v-if="canPayDeposit"
               type="button"
               :disabled="store.paymentSubmitting"
-              class="inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#103F31] disabled:cursor-not-allowed disabled:opacity-60"
+              class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#174A3A] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#103F31] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               @click="openPaymentModal('deposit')"
             >
               <CreditCard :size="16" />
@@ -345,7 +345,7 @@ async function confirmCancellation(): Promise<void> {
               v-if="canPayRemaining"
               type="button"
               :disabled="store.paymentSubmitting"
-              class="inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#103F31] disabled:cursor-not-allowed disabled:opacity-60"
+              class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#174A3A] px-3.5 py-2 text-sm font-medium text-white transition hover:bg-[#103F31] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               @click="openPaymentModal('remaining')"
             >
               <CreditCard :size="16" />
@@ -354,7 +354,7 @@ async function confirmCancellation(): Promise<void> {
             <RouterLink
               v-if="canModify"
               :to="`/admin/reservation/${reservation.id}/edit`"
-              class="inline-flex items-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2 text-sm font-medium text-[#183B30] transition hover:bg-[#F4F8F1]"
+              class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2 text-sm font-medium text-[#183B30] transition hover:bg-[#F4F8F1] sm:w-auto"
             >
               <Pencil :size="15" />
               Edit
@@ -363,7 +363,7 @@ async function confirmCancellation(): Promise<void> {
               v-if="canModify"
               type="button"
               :disabled="cancelBusy"
-              class="inline-flex items-center gap-2 rounded-lg border border-[#FECACA] bg-white px-3.5 py-2 text-sm font-medium text-[#B42323] transition hover:bg-[#FEF2F2] disabled:cursor-not-allowed disabled:opacity-50"
+              class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#FECACA] bg-white px-3.5 py-2 text-sm font-medium text-[#B42323] transition hover:bg-[#FEF2F2] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               @click="cancelDialogOpen = true"
             >
               <Ban :size="15" />
@@ -475,31 +475,31 @@ async function confirmCancellation(): Promise<void> {
               <h2 class="font-semibold">Payment Summary</h2>
             </div>
             <dl class="mt-4 space-y-3 text-sm">
-              <div class="flex justify-between gap-3">
+              <div class="flex min-w-0 justify-between gap-3">
                 <dt class="text-[#6B7280]">Total Price</dt>
-                <dd class="font-semibold tabular-nums text-[#174A3A]">
+                <dd class="max-w-[60%] break-words text-right font-semibold tabular-nums text-[#174A3A]">
                   {{ formatCurrency(reservation.totalPrice) }}
                 </dd>
               </div>
-              <div class="flex justify-between gap-3">
+              <div class="flex min-w-0 justify-between gap-3">
                 <dt class="text-[#6B7280]">Deposit Amount</dt>
-                <dd class="font-medium tabular-nums">
+                <dd class="max-w-[60%] break-words text-right font-medium tabular-nums">
                   {{ formatCurrency(reservation.depositAmount) }}
                 </dd>
               </div>
-              <div class="flex justify-between gap-3">
+              <div class="flex min-w-0 justify-between gap-3">
                 <dt class="text-[#6B7280]">Deposit Due</dt>
-                <dd class="font-medium tabular-nums">
+                <dd class="max-w-[60%] break-words text-right font-medium tabular-nums">
                   {{ formatCurrency(reservation.depositDue) }}
                 </dd>
               </div>
-              <div class="flex justify-between gap-3">
+              <div class="flex min-w-0 justify-between gap-3">
                 <dt class="text-[#6B7280]">Remaining Amount</dt>
-                <dd class="font-medium tabular-nums">
+                <dd class="max-w-[60%] break-words text-right font-medium tabular-nums">
                   {{ formatCurrency(reservation.remainingAmount) }}
                 </dd>
               </div>
-              <div class="flex items-center justify-between gap-3 border-t border-[#E7EEE7] pt-3">
+              <div class="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-[#E7EEE7] pt-3">
                 <dt class="text-[#6B7280]">Payment Status</dt>
                 <dd>
                   <PaymentStatusBadge
@@ -534,7 +534,29 @@ async function confirmCancellation(): Promise<void> {
           >
             No payment records yet.
           </div>
-          <div v-else class="mt-4 overflow-x-auto">
+          <div v-else>
+            <div class="mt-4 space-y-3 sm:hidden">
+              <article
+                v-for="(payment, index) in reservation.payments"
+                :key="payment.id ?? `${payment.paidAt}-${index}`"
+                class="min-w-0 rounded-lg border border-[#E3EBE5] bg-[#FCFDFC] p-4"
+              >
+                <div class="flex items-start justify-between gap-3 border-b border-[#EEF2EE] pb-3">
+                  <div class="min-w-0">
+                    <p class="text-xs text-[#88948D]">Payment Type</p>
+                    <p class="mt-0.5 font-semibold text-[#183B30]">{{ formatPaymentType(payment.type) }}</p>
+                  </div>
+                  <p class="max-w-[55%] break-words text-right font-semibold tabular-nums text-[#174A3A]">{{ formatCurrency(payment.amount) }}</p>
+                </div>
+                <dl class="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                  <div><dt class="text-xs text-[#88948D]">Payment Method</dt><dd class="mt-0.5">{{ formatPaymentMethod(payment.method) }}</dd></div>
+                  <div><dt class="text-xs text-[#88948D]">Payment Date and Time</dt><dd class="mt-0.5 break-words text-[#6B7280]">{{ formatDisplayDateTime(payment.paidAt) }}</dd></div>
+                  <div class="min-w-0"><dt class="text-xs text-[#88948D]">Transaction Reference</dt><dd class="mt-0.5 break-all font-mono text-xs text-[#6B7280]">{{ payment.transactionReference || '—' }}</dd></div>
+                  <div class="min-w-0"><dt class="text-xs text-[#88948D]">Recorded By</dt><dd class="mt-0.5 break-words text-[#6B7280]">{{ payment.adminName || '—' }}</dd></div>
+                </dl>
+              </article>
+            </div>
+            <div class="mt-4 hidden overflow-x-auto sm:block">
             <table class="w-full min-w-[760px] text-left text-sm">
               <thead class="border-b border-[#EEF2EE] text-[11px] font-semibold uppercase tracking-wide text-[#88948D]">
                 <tr>
@@ -572,6 +594,7 @@ async function confirmCancellation(): Promise<void> {
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
         </section>
       </template>
