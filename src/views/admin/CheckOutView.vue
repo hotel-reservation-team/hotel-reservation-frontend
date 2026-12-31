@@ -110,7 +110,7 @@ async function confirmCheckout(): Promise<void> {
   if (!target || actionBusy.value || !isEligible(target)) return;
   actionBusy.value = true;
   try {
-    await reservationService.checkOut(target.id);
+    await reservationService.checkOut(target.reservationCode);
     actionTarget.value = null;
     showNotice('Guest checked out successfully.');
     await loadReservations();

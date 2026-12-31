@@ -348,13 +348,14 @@ export const reservationService = {
     }
   },
 
-  async checkOut(reservationId: number): Promise<void> {
-    if (!Number.isSafeInteger(reservationId) || reservationId <= 0) {
-      throw new ApiRequestError('A valid reservation ID is required to check out.', 400);
+  async checkOut(reservationCode: string): Promise<void> {
+    const code = reservationCode.trim();
+    if (!code) {
+      throw new ApiRequestError('A reservation code is required to check out.', 422);
     }
     try {
       await api.post(
-        `/admin/reservations/${encodeURIComponent(String(reservationId))}/check-out`
+        `/operations/reservations/${encodeURIComponent(code)}/check-out`
       );
     } catch (error) {
       throw toApiRequestError(error, 'reservation');
