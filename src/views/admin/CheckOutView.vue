@@ -4,6 +4,7 @@ import { AlertCircle, BedDouble, CalendarCheck, CheckCheck, CircleDollarSign, Re
 import CheckOutConfirmDialog from '../../components/admin/CheckOutConfirmDialog.vue';
 import CheckOutTable from '../../components/admin/CheckOutTable.vue';
 import { reservationService } from '../../services/reservationService';
+import { roomService } from '../../services/roomService';
 import type { Reservation } from '../../types/reservation';
 
 const reservations = ref<Reservation[]>([]);
@@ -14,6 +15,7 @@ const paymentFilter = ref('All');
 const eligibilityFilter = ref('All');
 const actionTarget = ref<Reservation | null>(null);
 const actionBusy = ref(false);
+const checkoutSubmissionBlockedIds = ref<Set<number>>(new Set());
 const currentPage = ref(1);
 const itemsPerPage = ref(5);
 const notice = ref('');
@@ -44,7 +46,8 @@ async function loadReservations(): Promise<void> {
 const checkedInReservations = computed(() => reservations.value.filter((item) => item.status === 'checked_in'));
 
 function isEligible(reservation: Reservation): boolean {
-  return reservation.status === 'checked_in' &&
+  return !checkoutSubmissionBlockedIds.value.has(reservation.id) &&
+    reservation.status === 'checked_in' &&
     reservation.paymentStatus?.trim().toLowerCase() === 'paid' &&
     reservation.remainingAmount === 0;
 }
@@ -98,7 +101,7 @@ function showNotice(message: string, type: 'success' | 'error' = 'success'): voi
 }
 
 function requestCheckout(reservation: Reservation): void {
-  if (isEligible(reservation)) actionTarget.value = reservation;
+  if (!actionBusy.value && isEligible(reservation)) actionTarget.value = reservation;
 }
 
 function closeDialog(): void {
@@ -111,11 +114,21 @@ async function confirmCheckout(): Promise<void> {
   actionBusy.value = true;
   try {
     await reservationService.checkOut(target.reservationCode);
+    checkoutSubmissionBlockedIds.value = new Set([...checkoutSubmissionBlockedIds.value, target.id]);
     actionTarget.value = null;
+    const [updatedReservation, updatedRoom] = await Promise.all([
+      reservationService.getById(target.id),
+      roomService.getById(target.roomId),
+    ]);
+    if (updatedReservation.status !== 'checked_out' || !updatedReservation.checkedOutAt || !updatedRoom ||
+      updatedRoom.roomStatus !== 'Available' || updatedRoom.housekeepingStatus !== 'Dirty') {
+      throw new Error('The check-out request was accepted, but the backend did not confirm checked-out status, a check-out timestamp, an available room, and dirty housekeeping status. The reservation is blocked from another check-out attempt until its state is verified.');
+    }
     showNotice('Guest checked out successfully.');
     await loadReservations();
     if (loadError.value) showNotice(`Guest checked out successfully, but reservations could not refresh: ${loadError.value}`, 'error');
   } catch (error) {
+    if (checkoutSubmissionBlockedIds.value.has(target.id)) actionTarget.value = null;
     showNotice(error instanceof Error ? error.message : 'Check-out could not be completed. Please try again.', 'error');
   } finally {
     actionBusy.value = false;

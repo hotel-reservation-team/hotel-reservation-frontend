@@ -137,6 +137,7 @@ export function normalizeReservation(value: unknown): Reservation {
     roomTypeCode: asText(roomType.code) || undefined,
     checkIn: normalizeDateOnly(item.check_in_date),
     checkOut: normalizeDateOnly(item.check_out_date),
+    checkedOutAt: asText(item.checked_out_at),
     totalPrice: asNumber(item.total_price),
     status,
     rawStatus: ALLOWED_RESERVATION_STATUSES.has(rawStatus)

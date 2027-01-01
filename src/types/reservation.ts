@@ -37,6 +37,7 @@ export interface ReservationApiRecord {
   guest_phone?: string | null;
   check_in_date?: string | null;
   check_out_date?: string | null;
+  checked_out_at?: string | null;
   adults?: number | string | null;
   children?: number | string | null;
   special_requests?: string | null;
@@ -121,6 +122,7 @@ export interface Reservation {
   roomTypeCode?: string;
   checkIn: string;
   checkOut: string;
+  checkedOutAt?: string;
   totalPrice: number;
   status: ReservationStatus;
   rawStatus?: string;
