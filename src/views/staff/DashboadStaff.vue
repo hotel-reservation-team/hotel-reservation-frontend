@@ -24,16 +24,17 @@
       </div>
     </header>
 
-    <p class="rounded-xl border border-[#DCE6DC] bg-white px-4 py-3 text-xs text-[#6B7280]">
-      Dashboard figures and sample activity below are temporary mock data; no staff dashboard API is configured.
-    </p>
+    <div v-if="dashboardError" class="rounded-xl border border-[#F1C9C9] bg-[#FFF5F5] px-4 py-3 text-sm text-[#8F2929]" role="alert">
+      Could not load live staff dashboard data: {{ dashboardError }}
+      <button type="button" class="ml-2 font-semibold underline" @click="loadDashboard">Retry</button>
+    </div>
 
     <section
       aria-label="Front desk statistics"
       class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
     >
       <article
-        v-for="card in staffDashboardMock.stats"
+        v-for="card in stats"
         :key="card.label"
         class="rounded-xl border border-[#DCE6DC] bg-white p-4 shadow-sm sm:p-5"
       >
@@ -63,7 +64,7 @@
         </div>
         <div class="divide-y divide-[#EEF2EE]">
           <div
-            v-for="item in staffDashboardMock.checkIns"
+            v-for="item in checkIns"
             :key="item.code"
             class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 px-4 py-4 sm:grid-cols-[1.2fr_1fr_auto] sm:items-center sm:px-5"
           >
@@ -77,6 +78,7 @@
               :class="item.status === 'Confirmed' ? 'bg-[#ECF8F0] text-[#16804A]' : 'bg-[#FFF7E8] text-[#A76C14]'"
             >{{ item.status }}</span>
           </div>
+          <p v-if="!loading && !checkIns.length" class="px-4 py-6 text-sm text-[#6B7280] sm:px-5">No confirmed check-ins scheduled for today.</p>
         </div>
       </article>
 
@@ -92,7 +94,7 @@
         </div>
         <div class="divide-y divide-[#EEF2EE]">
           <div
-            v-for="item in staffDashboardMock.checkOuts"
+            v-for="item in checkOuts"
             :key="item.code"
             class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 px-4 py-4 sm:grid-cols-[1.2fr_1fr_auto] sm:items-center sm:px-5"
           >
@@ -106,6 +108,7 @@
               :class="item.payment === 'Paid' ? 'bg-[#ECF8F0] text-[#16804A]' : 'bg-[#FFF7E8] text-[#A76C14]'"
             >{{ item.payment }}</span>
           </div>
+          <p v-if="!loading && !checkOuts.length" class="px-4 py-6 text-sm text-[#6B7280] sm:px-5">No checked-in guests are scheduled to check out today.</p>
         </div>
       </article>
     </section>
@@ -154,10 +157,13 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '../../stores/authStore';
 import { staffDashboardMock } from '../../data/staffDashboardMock';
-import StaffPaymentOverview from '../../components/staff/StaffPaymentOverview.vue';
+import { roomService } from '../../services/roomService';
+import { reservationService } from '../../services/reservationService';
+import type { Room } from '../../types/room';
+import type { Reservation } from '../../types/reservation';
 import {
   ArrowUpRight,
   BedDouble,
@@ -173,10 +179,82 @@ import {
   Sparkles,
 } from 'lucide-vue-next';
 const authStore = useAuthStore();
+const rooms = ref<Room[]>([]);
+const reservations = ref<Reservation[]>([]);
+const loading = ref(true);
+const dashboardError = ref('');
 const displayName = computed(() => authStore.user?.name?.trim() || 'there');
 const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date());
 const icons: Record<string, unknown> = { calendar: CalendarDays, door: DoorOpen, bed: BedDouble, checkin: LogIn, checkout: LogOut, pending: Clock3 };
 const activityIcons: Record<string, unknown> = { reservation: CalendarCheck2, checkin: LogIn, payment: CreditCard, room: Sparkles };
+const today = localDate(new Date());
+const todaysCheckIns = computed(() => reservations.value.filter((item) => item.status === 'confirmed' && item.checkIn === today));
+const todaysCheckOuts = computed(() => reservations.value.filter((item) => item.status === 'checked_in' && item.checkOut === today));
+const availableRoomCount = computed(() => rooms.value.filter((room) => room.roomStatus === 'Available' && room.housekeepingStatus === 'Ready').length);
+const occupiedRoomCount = computed(() => rooms.value.filter((room) => room.roomStatus === 'Occupied').length);
+const pendingCount = computed(() => reservations.value.filter((item) => item.status === 'pending').length);
+const stats = computed(() => [
+  { label: "Today's Reservations", value: String(todaysCheckIns.value.length + todaysCheckOuts.value.length), detail: 'Arrivals and departures today', icon: 'calendar' },
+  { label: 'Available Rooms', value: String(availableRoomCount.value), detail: 'Available and ready', icon: 'door' },
+  { label: 'Occupied Rooms', value: String(occupiedRoomCount.value), detail: 'Currently checked in', icon: 'bed' },
+  { label: "Today's Check-ins", value: String(todaysCheckIns.value.length), detail: 'Confirmed arrivals today', icon: 'checkin' },
+  { label: "Today's Check-outs", value: String(todaysCheckOuts.value.length), detail: 'Checked-in guests departing today', icon: 'checkout' },
+  { label: 'Pending Reservations', value: String(pendingCount.value), detail: 'Awaiting confirmation', icon: 'pending' },
+]);
+const checkIns = computed(() => todaysCheckIns.value.map((item) => ({
+  guest: item.guestName,
+  code: item.reservationCode,
+  room: item.roomNumber,
+  time: formatShortDate(item.checkIn),
+  status: 'Confirmed',
+})));
+const checkOuts = computed(() => todaysCheckOuts.value.map((item) => ({
+  guest: item.guestName,
+  code: item.reservationCode,
+  room: item.roomNumber,
+  time: formatShortDate(item.checkOut),
+  payment: item.paymentStatus === 'paid' ? 'Paid' : 'Balance due',
+})));
+
+async function loadDashboard(): Promise<void> {
+  loading.value = true;
+  dashboardError.value = '';
+  try {
+    const [firstRoomPage, firstReservationPage] = await Promise.all([
+      roomService.getPage({ page: 1, per_page: 100 }),
+      reservationService.list({ page: 1, per_page: 100 }),
+    ]);
+    const roomPages = await Promise.all(Array.from(
+      { length: Math.max(0, firstRoomPage.last_page - 1) },
+      (_, index) => roomService.getPage({ page: index + 2, per_page: 100 }),
+    ));
+    const reservationPages = await Promise.all(Array.from(
+      { length: Math.max(0, firstReservationPage.meta.lastPage - 1) },
+      (_, index) => reservationService.list({ page: index + 2, per_page: 100 }),
+    ));
+    rooms.value = [firstRoomPage, ...roomPages].flatMap((page) => page.data);
+    reservations.value = [firstReservationPage, ...reservationPages].flatMap((page) => page.data);
+  } catch (error) {
+    dashboardError.value = error instanceof Error ? error.message : 'Please try again.';
+  } finally {
+    loading.value = false;
+  }
+}
+
+function localDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatShortDate(value: string): string {
+  if (!value) return 'Today';
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date);
+}
+
+onMounted(() => void loadDashboard());
 const shortcuts = [
   { label: 'Find Available Rooms', to: '/staff/availability', icon: DoorOpen },
   { label: 'Manage Reservations', to: '/staff/reservations', icon: CalendarDays },
