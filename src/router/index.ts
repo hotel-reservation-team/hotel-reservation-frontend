@@ -34,6 +34,7 @@ import ReservationPayment from "../components/reservation/ReservationPayment.vue
 import UnauthorizedView from "../views/UnauthorizedView.vue";
 import { dashboardPath, normalizeRole } from "../utils/roles";
 import CheckInView from "../views/admin/CheckInView.vue";
+import CheckInDetailView from "../views/admin/CheckInDetailView.vue";
 import CheckOutView from "../views/admin/CheckOutView.vue";
 const routes=[
     {
@@ -154,8 +155,10 @@ const routes=[
             },
             {
                 path:'check-in',
+                name:'admin-check-in',
                 component:CheckInView
             },
+            { path:'check-in/:id', name:'admin-check-in-detail', component:CheckInDetailView },
             {
                 path:'check-out',
                 component:CheckOutView
@@ -221,7 +224,8 @@ const routes=[
             { path:'reservations/:id', name:'staff-reservation-detail', component:ReservationDetail, props:true },
             { path:'reservations/:id/edit', name:'staff-reservation-edit', component:EditReservation, props:true },
             { path:'reservations/:id/payment', name:'staff-reservation-payment', component:ReservationPayment, props:true },
-            { path:'check-in', component:CheckInView },
+            { path:'check-in', name:'staff-check-in', component:CheckInView },
+            { path:'check-in/:id', name:'staff-check-in-detail', component:CheckInDetailView },
             { path:'check-out', component:CheckOutView },
             { path:'payments', component:StaffPaymentView },
             { path:'profile', component:AdminProfileView },
