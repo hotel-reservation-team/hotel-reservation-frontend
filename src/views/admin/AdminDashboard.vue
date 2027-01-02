@@ -79,8 +79,8 @@ const cards = computed(() => {
     { title: 'Occupied Rooms', value: stats ? stats.occupied_rooms ?? 0 : undefined, description: 'Currently in use', icon: LogIn },
     { title: "Today's Check-ins", value: stats ? stats.today_is_check_in ?? 0 : undefined, description: 'Arrivals scheduled today', icon: CalendarDays },
     { title: "Today's Check-outs", value: stats ? stats.today_is_check_out ?? 0 : undefined, description: 'Departures scheduled today', icon: LogOut },
-    { title: 'Total Revenue', value: stats ? stats.total_revenue ?? 0 : undefined, description: 'Revenue recorded to date', icon: CircleDollarSign, format: 'currency' as const },
-    { title: "Today's Room Revenue", value: stats ? stats.today_is_room_revenue ?? 0 : undefined, description: 'Room revenue for today', icon: CalendarCheck2, format: 'currency' as const },
+    { title: 'Total Revenue', value: stats?.total_revenue, description: 'Revenue recorded to date', icon: CircleDollarSign, format: 'currency' as const },
+    { title: "Today's Room Revenue", value: stats?.today_is_room_revenue, description: 'Room revenue for today', icon: CalendarCheck2, format: 'currency' as const },
   ];
 });
 const reservationStatuses = computed(() => [
