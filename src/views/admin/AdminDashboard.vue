@@ -13,8 +13,20 @@
         <StatCard v-for="card in cards" :key="card.title" :title="card.title" :value="card.value" :description="card.description" :icon="card.icon" :format="card.format" />
       </section>
       <section class="grid min-w-0 grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[1.55fr_1fr]">
-        <RevenueChart :data="null" :loading="dashboard.loading" />
-        <RoomOccupancy :occupancy="null" :loading="dashboard.loading" />
+        <RevenueChart :data="revenueStatistics" :loading="dashboard.loading" />
+        <RoomOccupancy :occupancy="roomOccupancy" :loading="dashboard.loading" />
+      </section>
+      <section v-if="dashboard.data" aria-label="Reservation summary" class="rounded-2xl border border-[#E3EBE5] bg-white p-5 shadow-[0_4px_16px_rgba(24,59,48,0.035)] sm:p-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 class="text-base font-semibold text-[#183B30]">Reservation summary</h2><p class="mt-1 text-xs text-[#89958E]">Reservations grouped by current status</p></div>
+          <p class="text-sm text-[#68786E]">Total <span class="font-semibold text-[#183B30]">{{ dashboard.data.reservations?.total ?? 0 }}</span></p>
+        </div>
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div v-for="item in reservationStatuses" :key="item.label" class="rounded-xl bg-[#F6F9F6] p-4">
+            <p class="text-xs font-medium text-[#6B7280]">{{ item.label }}</p>
+            <p class="mt-2 text-xl font-semibold text-[#183B30]">{{ item.value }}</p>
+          </div>
+        </div>
       </section>
       <RecentReservations :bookings="dashboard.data?.recent_bookings ?? null" :loading="dashboard.loading" />
     </template>
@@ -39,20 +51,43 @@ import {
 
 const authStore = useAuthStore();
 const dashboard = useAdminDashboardStore();
+const roomOccupancy = computed(() => dashboard.data
+  ? dashboard.data.room_occupancy ?? { total_rooms: 0, available: 0, occupied: 0, unavailable: 0 }
+  : null);
+const revenueStatistics = computed(() => {
+  if (!dashboard.data) return null;
+  const records = dashboard.data.revenue_statistics;
+  if (Array.isArray(records) && records.length) return records;
+
+  const today = new Date();
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (6 - index));
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return { date: `${year}-${month}-${day}`, revenue: 0 };
+  });
+});
 
 const cards = computed(() => {
   const stats: DashboardData | null = dashboard.data;
   return [
-    { title: 'Total Rooms', value: stats?.total_rooms, description: 'Rooms across the property', icon: BedDouble },
-    { title: 'Available Rooms', value: stats?.available_rooms, description: 'Ready to be reserved', icon: DoorOpen },
-    { title: 'Active Bookings', value: stats?.total_bookings, description: 'Bookings recorded', icon: BedDouble },
-    { title: 'Occupied Rooms', value: undefined, description: 'Currently in use', icon: LogIn },
-    { title: "Today's Check-ins", value: undefined, description: 'Arrivals scheduled today', icon: CalendarDays },
-    { title: "Today's Check-outs", value: undefined, description: 'Departures scheduled today', icon: LogOut },
-    { title: 'Total Revenue', value: undefined, description: 'Revenue recorded to date', icon: CircleDollarSign, format: 'currency' as const },
-    { title: "Today's Room Revenue", value: undefined, description: 'Room revenue for today', icon: CalendarCheck2, format: 'currency' as const },
+    { title: 'Total Rooms', value: stats ? stats.total_rooms ?? 0 : undefined, description: 'Rooms across the property', icon: BedDouble },
+    { title: 'Available Rooms', value: stats ? stats.available_rooms ?? 0 : undefined, description: 'Ready to be reserved', icon: DoorOpen },
+    { title: 'Active Bookings', value: stats ? stats.total_bookings ?? 0 : undefined, description: 'Bookings recorded', icon: BedDouble },
+    { title: 'Occupied Rooms', value: stats ? stats.occupied_rooms ?? 0 : undefined, description: 'Currently in use', icon: LogIn },
+    { title: "Today's Check-ins", value: stats ? stats.today_is_check_in ?? 0 : undefined, description: 'Arrivals scheduled today', icon: CalendarDays },
+    { title: "Today's Check-outs", value: stats ? stats.today_is_check_out ?? 0 : undefined, description: 'Departures scheduled today', icon: LogOut },
+    { title: 'Total Revenue', value: stats ? stats.total_revenue ?? 0 : undefined, description: 'Revenue recorded to date', icon: CircleDollarSign, format: 'currency' as const },
+    { title: "Today's Room Revenue", value: stats ? stats.today_is_room_revenue ?? 0 : undefined, description: 'Room revenue for today', icon: CalendarCheck2, format: 'currency' as const },
   ];
 });
+const reservationStatuses = computed(() => [
+  { label: 'Pending', value: dashboard.data?.reservations?.pending ?? 0 },
+  { label: 'Confirmed', value: dashboard.data?.reservations?.confirmed ?? 0 },
+  { label: 'Cancelled', value: dashboard.data?.reservations?.cancelled ?? 0 },
+]);
 
 function loadDashboard() {
   return dashboard.fetchDashboard(true);

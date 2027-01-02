@@ -18,7 +18,7 @@
           </div>
         </div>
         <div>
-          <p class="text-sm font-semibold text-[#183B30]">{{ number(occupancy.occupiedRooms) }} / {{ number(occupancy.totalRooms) }} 
+          <p class="text-sm font-semibold text-[#183B30]">{{ number(occupancy.occupied) }} / {{ number(occupancy.total_rooms) }} 
             rooms occupied</p>
           <p class="mt-1 text-xs text-[#7C8A82]">Current occupancy rate</p></div>
       </div>
@@ -45,17 +45,15 @@ import type { RoomOccupancy as Occupancy } from '../../types/dashboard';
 
 const props = defineProps<{ occupancy: Occupancy | null; loading: boolean }>();
 const occupancyPercent = computed(() => {
-  if (!props.occupancy?.totalRooms) return 0;
-  return Math.round(props.occupancy.occupiedRooms / props.occupancy.totalRooms * 100);
+  if (!props.occupancy?.total_rooms) return 0;
+  return Math.round(props.occupancy.occupied / props.occupancy.total_rooms * 100);
 });
 const ringStyle = computed(() => ({ background: `conic-gradient(#237251 ${occupancyPercent.value}%, #E3EBE5 ${occupancyPercent.value}% 100%)` }));
 const rows = computed(() => props.occupancy ? [
-  { label: 'Total Rooms', value: props.occupancy.totalRooms, dot: 'bg-[#809B88]' },
-  { label: 'Occupied', value: props.occupancy.occupiedRooms, dot: 'bg-[#237251]' },
-  { label: 'Available', value: props.occupancy.availableRooms, dot: 'bg-[#A5C6AE]' },
-  { label: 'Ready for Check-in', value: props.occupancy.readyForCheckIn, dot: 'bg-[#4F9C76]' },
-  { label: 'Offline Rooms', value: props.occupancy.offlineRooms, dot: 'bg-[#A8B0AA]' },
-  { label: 'Sellable Rooms', value: props.occupancy.sellableRooms, dot: 'bg-[#C8AD63]' },
+  { label: 'Total Rooms', value: props.occupancy.total_rooms, dot: 'bg-[#809B88]' },
+  { label: 'Occupied', value: props.occupancy.occupied, dot: 'bg-[#237251]' },
+  { label: 'Available', value: props.occupancy.available, dot: 'bg-[#A5C6AE]' },
+  { label: 'Unavailable', value: props.occupancy.unavailable, dot: 'bg-[#A8B0AA]' },
 ] : []);
 function number(value: number) { return new Intl.NumberFormat().format(value); }
 </script>
