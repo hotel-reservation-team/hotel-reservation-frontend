@@ -30,9 +30,11 @@ import ReservationConfirmDialog from './ReservationConfirmDialog.vue';
 import ReservationStatus from './ReservationStatus.vue';
 import PaymentStatusBadge from './PaymentStatusBadge.vue';
 import ReservationToast from './ReservationToast.vue';
+import { getReservationPaths } from '../../utils/reservationPaths';
 
 const route = useRoute();
 const store = useReservationStore();
+const paths = computed(() => getReservationPaths(route.path));
 
 const reservation = computed(() => store.currentReservation);
 const roomImageUrl = ref('');
@@ -225,11 +227,11 @@ async function confirmCancellation(): Promise<void> {
   <section class="min-h-full bg-[#F4F8F1] text-[#183B30]">
     <div class="mx-auto max-w-6xl space-y-5">
       <nav aria-label="Breadcrumb" class="text-xs text-[#88948D]">
-        <RouterLink to="/admin/dashboard" class="hover:text-[#174A3A]">
+        <RouterLink :to="paths.dashboard" class="hover:text-[#174A3A]">
           Dashboard
         </RouterLink>
         <span class="mx-2">/</span>
-        <RouterLink to="/admin/reservation" class="hover:text-[#174A3A]">
+        <RouterLink :to="paths.list" class="hover:text-[#174A3A]">
           Reservations
         </RouterLink>
         <span class="mx-2">/</span>
@@ -249,7 +251,7 @@ async function confirmCancellation(): Promise<void> {
           </p>
         </div>
         <RouterLink
-          to="/admin/reservation"
+          :to="paths.list"
           class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold transition hover:bg-[#F4F8F1] sm:w-auto"
         >
           <ArrowLeft :size="16" />
@@ -290,7 +292,7 @@ async function confirmCancellation(): Promise<void> {
           It may not exist or the link may be incorrect.
         </p>
         <RouterLink
-          to="/admin/reservation"
+          :to="paths.list"
           class="mt-4 inline-flex rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#103F31]"
         >
           Return to reservations
@@ -353,7 +355,7 @@ async function confirmCancellation(): Promise<void> {
             </button>
             <RouterLink
               v-if="canModify"
-              :to="`/admin/reservation/${reservation.id}/edit`"
+              :to="paths.edit(reservation.id)"
               class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2 text-sm font-medium text-[#183B30] transition hover:bg-[#F4F8F1] sm:w-auto"
             >
               <Pencil :size="15" />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ArrowLeft } from 'lucide-vue-next';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import ReservationForm from './ReservationForm.vue';
@@ -7,10 +7,12 @@ import ReservationToast from './ReservationToast.vue';
 import { useReservationStore } from '../../stores/reservationStore';
 import { ApiRequestError } from '../../services/apiError';
 import type { Reservation, ReservationFormValues } from '../../types/reservation';
+import { getReservationPaths } from '../../utils/reservationPaths';
 
 const route = useRoute();
 const router = useRouter();
 const store = useReservationStore();
+const paths = computed(() => getReservationPaths(route.path));
 
 const reservation = ref<Reservation | null>(null);
 const loading = ref(true);
@@ -41,12 +43,12 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
     );
     if (!result.changed) {
       store.setFlashToast('No changes were made to the reservation.', 'info');
-      await router.push(`/admin/reservation/${reservation.value.id}`);
+      await router.push(paths.value.detail(reservation.value.id));
       return;
     }
     await store.fetchReservationById(result.reservation.id);
     store.setFlashToast('Reservation updated successfully.', 'success');
-    await router.push(`/admin/reservation/${result.reservation.id}`);
+    await router.push(paths.value.detail(result.reservation.id));
   } catch (error) {
     if (error instanceof ApiRequestError) {
       serverErrors.value = error.validationErrors;
@@ -67,11 +69,11 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
   <section class="min-h-full bg-[#F4F8F1] text-[#183B30]">
     <div class="mx-auto max-w-6xl space-y-5">
       <nav aria-label="Breadcrumb" class="text-xs text-[#88948D]">
-        <RouterLink to="/admin/dashboard" class="hover:text-[#174A3A]">
+        <RouterLink :to="paths.dashboard" class="hover:text-[#174A3A]">
           Dashboard
         </RouterLink>
         <span class="mx-2">/</span>
-        <RouterLink to="/admin/reservation" class="hover:text-[#174A3A]">
+        <RouterLink :to="paths.list" class="hover:text-[#174A3A]">
           Reservations
         </RouterLink>
         <span class="mx-2">/</span>
@@ -92,7 +94,7 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
         </div>
         <RouterLink
           v-if="reservation"
-          :to="`/admin/reservation/${reservation.id}`"
+          :to="paths.detail(reservation.id)"
           class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold transition hover:bg-[#F4F8F1] sm:w-auto"
         >
           <ArrowLeft :size="16" />
@@ -100,7 +102,7 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
         </RouterLink>
         <RouterLink
           v-else
-          to="/admin/reservation"
+          :to="paths.list"
           class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold transition hover:bg-[#F4F8F1] sm:w-auto"
         >
           <ArrowLeft :size="16" />
@@ -124,7 +126,7 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
           {{ loadError || 'It may not exist or the link may be incorrect.' }}
         </p>
         <RouterLink
-          to="/admin/reservation"
+          :to="paths.list"
           class="mt-4 inline-flex rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#103F31]"
         >
           Return to reservations
@@ -141,7 +143,7 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
           Return to the reservation details to view its history.
         </p>
         <RouterLink
-          :to="`/admin/reservation/${reservation.id}`"
+          :to="paths.detail(reservation.id)"
           class="mt-4 inline-flex rounded-lg bg-[#174A3A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#103F31]"
         >
           View Reservation Details
@@ -162,7 +164,7 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
           :server-errors="serverErrors"
           submit-label="Save Changes"
           @submit="handleSubmit"
-          @cancel="router.push(`/admin/reservation/${reservation.id}`)"
+          @cancel="router.push(paths.detail(reservation.id))"
         />
       </template>
     </div>

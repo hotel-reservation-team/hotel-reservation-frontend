@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { Ban, CalendarDays, CheckCircle2, Clock3, Plus, RefreshCw, SearchX } from 'lucide-vue-next';
 import ReservationFilters from '../../components/reservation/ReservationFilters.vue';
 import ReservationTable from '../../components/reservation/ReservationTable.vue';
@@ -9,9 +9,12 @@ import ReservationToast from '../../components/reservation/ReservationToast.vue'
 import { useReservationStore, type ToastVariant } from '../../stores/reservationStore';
 import type { PaymentStatus, Reservation, ReservationStatus } from '../../types/reservation';
 import { getDisplayReservationCode } from '../../utils/reservationFormat';
+import { getReservationPaths } from '../../utils/reservationPaths';
 
+const route = useRoute();
 const router = useRouter();
 const store = useReservationStore();
+const paths = computed(() => getReservationPaths(route.path));
 
 const searchQuery = ref('');
 const selectedStatus = ref<'all' | ReservationStatus>('all');
@@ -115,15 +118,15 @@ const statistics = computed(() => ({
 }));
 
 function addReservation(): void {
-  void router.push({ name: 'reservation-create' });
+  void router.push(paths.value.create);
 }
 
 function viewReservation(reservation: Reservation): void {
-  void router.push(`/admin/reservation/${reservation.id}`);
+  void router.push(paths.value.detail(reservation.id));
 }
 
 function editReservation(reservation: Reservation): void {
-  void router.push(`/admin/reservation/${reservation.id}/edit`);
+  void router.push(paths.value.edit(reservation.id));
 }
 
 function requestCancel(reservation: Reservation): void {

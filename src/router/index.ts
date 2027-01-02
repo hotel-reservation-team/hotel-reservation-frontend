@@ -9,6 +9,8 @@ import RoomTypeFormView from "../views/admin/room-types/RoomTypeFormView.vue";
 import RoomTypeDetailView from "../views/admin/room-types/RoomTypeDetailView.vue";
 import AdminDashboard from "../views/admin/AdminDashboard.vue";
 import DashboadStaff from "../views/staff/DashboadStaff.vue";
+import StaffLayout from "../Layouts/StaffLayout.vue";
+import StaffWorkspaceView from "../views/staff/StaffWorkspaceView.vue";
 import Adminlayout from "../Layouts/Adminlayout.vue";
 import UserList from "../views/admin/users/UserList.vue";
 import CreateUser from "../views/admin/users/CreateUser.vue";
@@ -28,6 +30,8 @@ import CreateReservation from "../components/reservation/CreateReservation.vue";
 import ReservationDetail from "../components/reservation/ReservationDetail.vue";
 import EditReservation from "../components/reservation/EditReservation.vue";
 import ReservationPayment from "../components/reservation/ReservationPayment.vue";
+import UnauthorizedView from "../views/UnauthorizedView.vue";
+import { dashboardPath, normalizeRole } from "../utils/roles";
 const routes=[
     {
         path:'/',
@@ -52,6 +56,10 @@ const routes=[
         path:'/register',
         component:Register
 
+    },
+    {
+        path:'/unauthorized',
+        component:UnauthorizedView,
     },
     // {
     //     path:'/roomtypes',
@@ -194,10 +202,23 @@ const routes=[
         ]
     },
     {
-        path:'/staff/staffdashboard',
-        component:DashboadStaff,
-        meta:{requireAuth:true,role:'staff'}
-
+        path:'/staff',
+        component:StaffLayout,
+        meta:{requireAuth:true,role:'receptionist'},
+        children:[
+            { path:'', redirect:'/staff/staffdashboard' },
+            { path:'staffdashboard', component:DashboadStaff },
+            { path:'availability', component:StaffWorkspaceView, meta:{staffScreen:'availability'} },
+            { path:'reservations', name:'staff-reservations', component:AdminReservation },
+            { path:'reservations/new', name:'staff-reservation-create', component:CreateReservation },
+            { path:'reservations/:id', name:'staff-reservation-detail', component:ReservationDetail, props:true },
+            { path:'reservations/:id/edit', name:'staff-reservation-edit', component:EditReservation, props:true },
+            { path:'reservations/:id/payment', name:'staff-reservation-payment', component:ReservationPayment, props:true },
+            { path:'check-in', component:StaffWorkspaceView, meta:{staffScreen:'check-in'} },
+            { path:'check-out', component:StaffWorkspaceView, meta:{staffScreen:'check-out'} },
+            { path:'payments', component:StaffWorkspaceView, meta:{staffScreen:'payments'} },
+            { path:'profile', component:AdminProfileView },
+        ]
     },
 
    
@@ -227,11 +248,12 @@ router.beforeEach((to) => {
         return { path: '/login', query: { redirect: to.fullPath } };
     }
 
+    const currentRole = normalizeRole(authStore.user.role);
+    if (!currentRole) return '/unauthorized';
+
     const requiredRole = to.meta.role;
-    if (typeof requiredRole === 'string' && authStore.user.role.toLowerCase() !== requiredRole.toLowerCase()) {
-        return authStore.user.role.toLowerCase() === 'admin'
-            ? '/admin/dashboard'
-            : '/staff/staffdashboard';
+    if (typeof requiredRole === 'string' && currentRole !== requiredRole) {
+        return dashboardPath(currentRole) ?? '/unauthorized';
     }
 
     return true;

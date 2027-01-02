@@ -23,6 +23,7 @@ import {
   getDisplayReservationCode,
 } from '../../utils/reservationFormat';
 import ReservationStatus from './ReservationStatus.vue';
+import { getReservationPaths } from '../../utils/reservationPaths';
 import PaymentStatusBadge from './PaymentStatusBadge.vue';
 import ReservationConfirmDialog from './ReservationConfirmDialog.vue';
 import ReservationToast from './ReservationToast.vue';
@@ -30,6 +31,7 @@ import ReservationToast from './ReservationToast.vue';
 const route = useRoute();
 const router = useRouter();
 const store = useReservationStore();
+const paths = computed(() => getReservationPaths(route.path));
 
 const reservation = computed(() => store.currentReservation);
 const errorMessage = ref('');
@@ -63,9 +65,7 @@ const canPayDeposit = computed(
   () => Boolean(reservation.value) && !isCancelled.value && !depositAlreadyPaid.value
 );
 
-const detailPath = computed(
-  () => `/admin/reservation/${reservation.value?.id ?? route.params.id}`
-);
+const detailPath = computed(() => paths.value.detail(reservation.value?.id ?? String(route.params.id)));
 
 const confirmMessage = computed(() => {
   if (!reservation.value) return '';
@@ -132,11 +132,11 @@ async function confirmPayment(): Promise<void> {
     <div class="mx-auto max-w-6xl space-y-5">
       <!-- Breadcrumb -->
       <nav aria-label="Breadcrumb" class="text-xs text-[#88948D]">
-        <RouterLink to="/admin/dashboard" class="hover:text-[#174A3A]">
+        <RouterLink :to="paths.dashboard" class="hover:text-[#174A3A]">
           Dashboard
         </RouterLink>
         <span class="mx-2">/</span>
-        <RouterLink to="/admin/reservation" class="hover:text-[#174A3A]">
+        <RouterLink :to="paths.list" class="hover:text-[#174A3A]">
           Reservations
         </RouterLink>
         <span class="mx-2">/</span>

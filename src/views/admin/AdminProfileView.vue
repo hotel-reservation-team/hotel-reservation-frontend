@@ -3,7 +3,7 @@
     <div class="flex items-start justify-between gap-4">
       <div>
         <h2 class="mt-1 text-2xl font-semibold tracking-tight text-[#103F31]">My profile</h2>
-        <p class="mt-1 text-sm text-[#6B7280]">View and manage your administrator account.</p>
+        <p class="mt-1 text-sm text-[#6B7280]">View and manage your account.</p>
       </div>
       <button
         type="button"
@@ -21,7 +21,17 @@
 
     <div class="mx-auto grid w-full max-w-6xl items-stretch gap-6 lg:grid-cols-2">
       <ProfileInformation :profile="profile" />
-      <AccountSettings @edit="openForm('edit')" @change-password="openForm('password')" />
+      <AccountSettings
+        v-if="canManageProfile"
+        @edit="openForm('edit')"
+        @change-password="openForm('password')"
+      />
+      <p
+        v-else
+        class="rounded-2xl border border-[#DCE6DC] bg-white p-5 text-sm leading-6 text-[#6B7280] shadow-sm sm:p-6"
+      >
+        Profile details come from your authenticated account. Profile editing and password changes are not available here because this project only configures admin profile endpoints.
+      </p>
     </div>
 
     <div class="flex justify-end md:hidden">
@@ -58,7 +68,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { LogOut } from 'lucide-vue-next';
 import { useAuthStore } from '../../stores/authStore';
 import { changeAdminPassword, updateAdminProfile } from '../../services/adminProfileService';
@@ -70,7 +80,9 @@ import ProfileHeader from '../../components/admin/profile/ProfileHeader.vue';
 import ProfileInformation from '../../components/admin/profile/ProfileInformation.vue';
 
 const authStore = useAuthStore();
+const route = useRoute();
 const router = useRouter();
+const canManageProfile = computed(() => !route.path.startsWith('/staff/'));
 const profile = computed<AdminProfile>(() => ({ ...authStore.user!, username: authStore.user!.username }));
 const loggingOut = ref(false);
 const activeForm = ref<'edit' | 'password' | null>(null);

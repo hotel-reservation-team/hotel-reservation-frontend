@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ArrowLeft } from 'lucide-vue-next';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import ReservationForm from './ReservationForm.vue';
 import ReservationToast from './ReservationToast.vue';
 import { useReservationStore } from '../../stores/reservationStore';
 import { ApiRequestError } from '../../services/apiError';
 import type { ReservationFormValues } from '../../types/reservation';
+import { getReservationPaths } from '../../utils/reservationPaths';
 
+const route = useRoute();
 const router = useRouter();
 const store = useReservationStore();
+const paths = computed(() => getReservationPaths(route.path));
 
 const errorMessage = ref('');
 const serverErrors = ref<Record<string, string[]>>({});
@@ -26,7 +29,7 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
       `Reservation ${created.reservationCode || `#${created.id}`} created successfully.`,
       'success'
     );
-    await router.push(`/admin/reservations/${created.id}/payment`);
+    await router.push(paths.value.payment(created.id));
   } catch (error) {
     if (error instanceof ApiRequestError) {
       serverErrors.value = error.validationErrors;
@@ -47,11 +50,11 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
   <section class="min-h-full bg-[#F4F8F1] text-[#183B30]">
     <div class="mx-auto max-w-6xl space-y-5">
       <nav aria-label="Breadcrumb" class="text-xs text-[#88948D]">
-        <RouterLink to="/admin/dashboard" class="hover:text-[#174A3A]">
+        <RouterLink :to="paths.dashboard" class="hover:text-[#174A3A]">
           Dashboard
         </RouterLink>
         <span class="mx-2">/</span>
-        <RouterLink to="/admin/reservation" class="hover:text-[#174A3A]">
+        <RouterLink :to="paths.list" class="hover:text-[#174A3A]">
           Reservations
         </RouterLink>
         <span class="mx-2">/</span>
@@ -71,7 +74,7 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
           </p>
         </div>
         <RouterLink
-          to="/admin/reservation"
+          :to="paths.list"
           class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-[#DCE6DC] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#183B30] transition hover:bg-[#F4F8F1] sm:w-auto"
         >
           <ArrowLeft :size="16" />
@@ -91,7 +94,7 @@ async function handleSubmit(values: ReservationFormValues): Promise<void> {
         :submitting="store.submitting"
         :server-errors="serverErrors"
         @submit="handleSubmit"
-        @cancel="router.push('/admin/reservation')"
+        @cancel="router.push(paths.list)"
       />
     </div>
 

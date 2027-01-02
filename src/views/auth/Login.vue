@@ -181,6 +181,7 @@ import {
 import axios from 'axios'
 import { useAuthStore } from '../../stores/authStore'
 import router from '../../router'
+import { dashboardPath } from '../../utils/roles'
 
 // Form state
 const email = ref('')
@@ -239,13 +240,12 @@ async function handleLogin() {
       successMessage.value = ''
 
     }, 3000)
-    const userRole = authStore.user?.role
-    if (userRole === 'admin') {
+    const destination = dashboardPath(authStore.user?.role)
+    if (destination) {
       await new Promise(resolve => setTimeout(resolve, 1000))
-      await router.replace('/admin/dashboard')
-    } else if (userRole === 'staff') {
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      await router.replace('/staff/staffdashboard')
+      await router.replace(destination)
+    } else {
+      await router.replace('/unauthorized')
     }
   } catch (error: unknown) {
     if (axios.isAxiosError(error)) {
