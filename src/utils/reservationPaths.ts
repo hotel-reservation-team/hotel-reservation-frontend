@@ -6,7 +6,7 @@ export function getReservationPaths(currentPath: string) {
   return {
     dashboard,
     list,
-    create: `${list}/new`,
+    create: isStaff ? `${list}/new` : `${list}/create`,
     detail: (id: string | number) => `${list}/${id}`,
     edit: (id: string | number) => `${list}/${id}/edit`,
     payment: (id: string | number) => `${list}/${id}/payment`,
