@@ -170,12 +170,18 @@ const routes=[
                 name:'reservation-create',
                 component:CreateReservation
             },
+            // Accept the staff-style create URL in case an existing link uses it.
+            {
+                path:'reservation/new',
+                name:'reservation-create-new',
+                component:CreateReservation
+            },
             {
                 path:'reservation/:id',
                 component:ReservationDetail
             },
             {
-                path:'reservations/:id/payment',
+                path:'reservation/:id/payment',
                 name:'reservation-payment',
                 component:ReservationPayment,
                 props:true,
