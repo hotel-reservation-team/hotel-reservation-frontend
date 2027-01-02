@@ -5,8 +5,8 @@ export interface DashboardData {
   available_rooms: number;
   today_is_check_in: number;
   today_is_check_out: number;
-  total_revenue: number;
-  today_is_room_revenue: number;
+  total_revenue?: number | null;
+  today_is_room_revenue?: number | null;
   revenue_statistics: RevenueDay[];
   room_occupancy: RoomOccupancy;
   total_bookings: number;

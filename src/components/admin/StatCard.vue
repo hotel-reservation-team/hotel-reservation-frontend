@@ -23,7 +23,7 @@ const props = defineProps<{
 const formattedValue = computed(() => {
   if (props.value == null || !Number.isFinite(props.value)) return '—';
   return props.format === 'currency'
-    ? new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(props.value)
+    ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(props.value)
     : new Intl.NumberFormat().format(props.value);
 });
 </script>
