@@ -14,14 +14,30 @@ import type {
 } from '../types/reservation';
 
 const RESERVATIONS_ENDPOINT = '/operations/reservations';
-const RESERVATION_LOOKUP_ENDPOINT =
-  import.meta.env.VITE_RESERVATION_LOOKUP_ENDPOINT ||
-  `${RESERVATIONS_ENDPOINT}/lookup`;
 
+export interface CheckInResult {
+  reservationStatus: string;
+  roomStatus: string;
+  checkedInAt: string;
+}
+
+// The check-in API has separate documentation from the operations API. Keep
+// this route in one place until the backend confirms whether it will change.
+const CHECK_IN_ENDPOINT = (reservationCode: string): string =>
+  `/admin/reservations/${encodeURIComponent(reservationCode)}/check-in`;
+
+interface ReservationPage {
+  data: unknown[];
+  last_page?: number;
+  total?: number;
+  per_page?: number;
+}
 const ALLOWED_RESERVATION_STATUSES: ReadonlySet<string> = new Set([
   'pending',
   'confirmed',
   'cancelled',
+  'checked_in',
+  'checked_out',
 ]);
 
 const ALLOWED_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
@@ -73,7 +89,8 @@ function normalizePayment(entry: unknown): ReservationPayment {
     amount: asNumber(payment.amount),
     method: asText(payment.payment_method ?? payment.method),
     transactionReference: asText(payment.transaction_reference),
-    paidAt: asText(payment.paid_at ?? payment.created_at),
+    paidAt: asText(payment.payment_date ?? payment.paid_at ?? payment.created_at),
+    transactionStatus: asText(payment.payment_status ?? payment.status),
     adminName: asText(
       adminObj.name ?? recordedByObj.name ?? payment.admin_name ?? recordedByText
     ),
@@ -121,6 +138,7 @@ export function normalizeReservation(value: unknown): Reservation {
     roomTypeCode: asText(roomType.code) || undefined,
     checkIn: normalizeDateOnly(item.check_in_date),
     checkOut: normalizeDateOnly(item.check_out_date),
+    checkedOutAt: asText(item.checked_out_at),
     totalPrice: asNumber(item.total_price),
     status,
     rawStatus: ALLOWED_RESERVATION_STATUSES.has(rawStatus)
@@ -274,9 +292,9 @@ export const reservationService = {
       throw new ApiRequestError('Enter a reservation code to search.', 422);
     }
     try {
-      const response = await api.get<unknown>(RESERVATION_LOOKUP_ENDPOINT, {
-        params: { reservation_code: trimmed },
-      });
+      const response = await api.get<unknown>(
+        `${RESERVATIONS_ENDPOINT}/lookup/${encodeURIComponent(trimmed)}`
+      );
       const record = unwrapReservationRecord(response.data);
       if (Array.isArray(record)) {
         if (!record.length) {
@@ -304,6 +322,43 @@ export const reservationService = {
         `${RESERVATIONS_ENDPOINT}/${encodeURIComponent(normalizedId)}`
       );
       return normalizeReservation(unwrapReservationRecord(response.data));
+    } catch (error) {
+      throw toApiRequestError(error, 'reservation');
+    }
+  },
+
+    async checkIn(
+    reservationCode: string,
+    identityVerified: boolean
+  ): Promise<CheckInResult> {
+    const code = reservationCode.trim();
+    if (!code) throw new ApiRequestError('A reservation code is required to check in.', 422);
+    try {
+      const response = await api.post<unknown>(CHECK_IN_ENDPOINT(code), {
+        identity_verified: identityVerified,
+      });
+      const payload = asRecord(asRecord(response.data).data);
+      const reservation = asRecord(payload.reservation);
+      const room = asRecord(payload.room);
+      return {
+        reservationStatus: asText(reservation.status),
+        roomStatus: asText(room.status),
+        checkedInAt: asText(payload.checked_in_at ?? reservation.checked_in_at),
+      };
+    } catch (error) {
+      throw toApiRequestError(error, 'reservation');
+    }
+  },
+
+  async checkOut(reservationCode: string): Promise<void> {
+    const code = reservationCode.trim();
+    if (!code) {
+      throw new ApiRequestError('A reservation code is required to check out.', 422);
+    }
+    try {
+      await api.post(
+        `/operations/reservations/${encodeURIComponent(code)}/check-out`
+      );
     } catch (error) {
       throw toApiRequestError(error, 'reservation');
     }

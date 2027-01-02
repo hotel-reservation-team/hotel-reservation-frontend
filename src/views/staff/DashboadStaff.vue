@@ -149,12 +149,15 @@
         </div>
       </article>
     </section>
+
+    
   </div>
 </template>
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useAuthStore } from '../../stores/authStore';
 import { staffDashboardMock } from '../../data/staffDashboardMock';
+import StaffPaymentOverview from '../../components/staff/StaffPaymentOverview.vue';
 import {
   ArrowUpRight,
   BedDouble,

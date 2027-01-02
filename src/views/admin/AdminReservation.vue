@@ -15,6 +15,7 @@ const route = useRoute();
 const router = useRouter();
 const store = useReservationStore();
 const paths = computed(() => getReservationPaths(route.path));
+const isStaffRoute = computed(() => route.path.startsWith('/staff/'));
 
 const searchQuery = ref('');
 const selectedStatus = ref<'all' | ReservationStatus>('all');
@@ -82,6 +83,8 @@ async function loadReservations(): Promise<void> {
 }
 
 async function handleSearch(): Promise<void> {
+  if (store.loadingList) return;
+
   const code = searchQuery.value.trim();
   if (!code) {
     await handleClearSearch();
@@ -127,6 +130,10 @@ function viewReservation(reservation: Reservation): void {
 
 function editReservation(reservation: Reservation): void {
   void router.push(paths.value.edit(reservation.id));
+}
+
+function openPaymentOptions(reservation: Reservation): void {
+  void router.push(paths.value.detail(reservation.id));
 }
 
 function requestCancel(reservation: Reservation): void {
@@ -231,7 +238,7 @@ const cancelDialogMessage = computed(() => {
                 {{
                   store.lookupActive
                     ? `Showing result for reservation code "${store.lookupQuery}".`
-                    : 'Search by reservation code or browse guest stays.'
+                    : 'Search by reservation code or browse the reservation list.'
                 }}
               </p>
             </div>
@@ -279,7 +286,7 @@ const cancelDialogMessage = computed(() => {
         <div v-else-if="store.lookupActive && store.reservations.length === 0" class="px-5 py-14 text-center">
           <SearchX :size="30" class="mx-auto text-[#9BAAA0]" />
           <h3 class="mt-3 text-sm font-semibold text-[#183B30]">
-            No reservation found
+            Reservation Not Found
           </h3>
           <p class="mt-1 text-sm text-[#6B7280]">
             No reservation matched code "{{ store.lookupQuery }}".
@@ -312,9 +319,11 @@ const cancelDialogMessage = computed(() => {
         <template v-else>
           <ReservationTable
             :reservations="filteredReservations"
+            :show-payment-action="isStaffRoute"
             @view="viewReservation"
             @edit="editReservation"
             @cancel="requestCancel"
+            @payment="openPaymentOptions"
           />
 
           <footer

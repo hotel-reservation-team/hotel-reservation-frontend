@@ -9,7 +9,10 @@ export interface PaymentApiRecord {
   amount?: number | string;
   payment_method?: PaymentMethod | string;
   method?: string;
+  payment_date?: string | null;
   transaction_reference?: string | null;
+  payment_status?: string | null;
+  status?: string | null;
   paid_at?: string | null;
   created_at?: string | null;
   admin_name?: string | null;
@@ -30,6 +33,7 @@ export interface ReservationPayment {
   method: string;
   transactionReference: string;
   paidAt: string;
+  transactionStatus?: string;
   adminName: string;
 }
 

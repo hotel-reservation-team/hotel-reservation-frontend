@@ -210,8 +210,8 @@ async function handleConfirmDelete(): Promise<void> {
 </script>
 
 <template>
-  <section class=" min-h-screen bg-[#F4F8F1] text-[#0F3D2E]">
-    <div class="mx-auto max-w-7xl space-y-6">
+  <section class="min-h-screen min-w-0 bg-[#F4F8F1] text-[#0F3D2E]">
+    <div class="mx-auto min-w-0 max-w-7xl space-y-6">
       <!-- Page Header -->
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -229,7 +229,7 @@ async function handleConfirmDelete(): Promise<void> {
         <button
           type="button"
           @click="goToAddRoom"
-          class="inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 mt-5 text-sm font-semibold text-white transition hover:bg-[#0F3D2E]"
+          class="inline-flex items-center gap-2 rounded-lg bg-[#174A3A] px-4 py-2.5 mt-0 sm:mt-5 text-sm font-semibold text-white transition hover:bg-[#0F3D2E]"
         >
           <Plus class="h-4 w-4" :stroke-width="2.2" />
           <span>Add room</span>
@@ -261,7 +261,7 @@ async function handleConfirmDelete(): Promise<void> {
 
       <!-- KPI Summary Cards -->
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-xl border border-[#DCE6DC] bg-white p-5">
+        <div class="rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-[#6B7280]">Total rooms</span>
             <span class="flex h-7 w-7 items-center justify-center rounded-md bg-[#F2F7F2] text-[#174A3A]">
@@ -272,7 +272,7 @@ async function handleConfirmDelete(): Promise<void> {
           <p class="mt-1.5 text-xs text-[#6B7280]">Across {{ FLOOR_OPTIONS.length }} floors</p>
         </div>
 
-        <div class="rounded-xl border border-[#DCE6DC] bg-white p-5">
+        <div class="rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-[#6B7280]">Available</span>
             <span class="flex h-7 w-7 items-center justify-center rounded-md bg-[#E9F6EC] text-[#1D6B3B]">
@@ -283,7 +283,7 @@ async function handleConfirmDelete(): Promise<void> {
           <p class="mt-1.5 text-xs text-[#6B7280]">{{ readyToCheckInCount }} ready for check-in</p>
         </div>
 
-        <div class="rounded-xl border border-[#DCE6DC] bg-white p-5">
+        <div class="rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-[#6B7280]">Occupied</span>
             <span class="flex h-7 w-7 items-center justify-center rounded-md bg-[#F2F7F2] text-[#174A3A]">
@@ -294,7 +294,7 @@ async function handleConfirmDelete(): Promise<void> {
           <p class="mt-1.5 text-xs text-[#6B7280]">{{ sellableSharePercent }}% of sellable rooms</p>
         </div>
 
-        <div class="rounded-xl border border-[#DCE6DC] bg-white p-5">
+        <div class="rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-[#6B7280]">Offline</span>
             <span class="flex h-7 w-7 items-center justify-center rounded-md bg-[#FDECEC] text-[#B91C1C]">
@@ -374,7 +374,7 @@ async function handleConfirmDelete(): Promise<void> {
       <!-- Room Inventory Table Card -->
       <div
         v-else
-        class="rounded-xl border border-[#DCE6DC] bg-white p-5"
+        class="rounded-xl border border-[#DCE6DC] bg-white p-4 sm:p-5"
       >
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -389,7 +389,7 @@ async function handleConfirmDelete(): Promise<void> {
         </div>
 
         <!-- Search & Filters -->
-        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div class="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center">
           <div class="relative w-full sm:max-w-xs">
             <Search
               class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
@@ -448,8 +448,8 @@ async function handleConfirmDelete(): Promise<void> {
         </div>
 
         <!-- Table -->
-        <div v-else class="mt-4 overflow-x-auto">
-          <table class="w-full border-collapse text-left text-sm">
+        <div v-else class="mt-4 max-w-full overflow-x-auto overscroll-x-contain">
+          <table class="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead>
               <tr class="border-b border-[#E5ECE5] text-xs font-medium text-[#6B7280]">
                 <th class="py-3 pr-4">Room number</th>
@@ -524,7 +524,7 @@ async function handleConfirmDelete(): Promise<void> {
         </div>
 
         <!-- Footer Count + Pagination -->
-        <div class="mt-4 flex items-center justify-between border-t border-[#EEF3EE] pt-3 text-xs text-[#6B7280]">
+        <div class="mt-4 flex flex-col gap-3 border-t border-[#EEF3EE] pt-3 text-xs text-[#6B7280] sm:flex-row sm:items-center sm:justify-between">
           <span>Showing {{ total }} records</span>
 
           <div class="flex items-center gap-2">

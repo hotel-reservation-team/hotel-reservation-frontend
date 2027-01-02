@@ -44,13 +44,13 @@ onUnmounted(() => {
   <Teleport to="body">
     <div
       v-if="room"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3D2E]/50 p-4 backdrop-blur-[1px]"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F3D2E]/50 p-3 backdrop-blur-[1px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="delete-room-title"
       @click.self="!submitting && emit('cancel')"
     >
-      <div class="w-full max-w-lg rounded-2xl border border-[#DCE6DC] bg-white p-6 shadow-xl">
+      <div class="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#DCE6DC] bg-white p-4 shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
         <!-- Header Row -->
         <div class="flex items-start justify-between gap-4">
           <div class="flex items-start gap-3.5">
@@ -107,12 +107,12 @@ onUnmounted(() => {
         <hr class="my-5 border-[#DCE6DC]" />
 
         <!-- Actions -->
-        <div class="flex flex-wrap items-center justify-end gap-3">
+        <div class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
           <button
             type="button"
             :disabled="submitting"
             @click="emit('cancel')"
-            class="rounded-lg border border-[#D1D5DB] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F3D2E] transition hover:bg-[#F4F8F1] disabled:opacity-50"
+            class="w-full rounded-lg border border-[#D1D5DB] bg-white px-4 py-2.5 text-sm font-semibold sm:w-auto text-[#0F3D2E] transition hover:bg-[#F4F8F1] disabled:opacity-50"
           >
             Keep room
           </button>
@@ -121,7 +121,7 @@ onUnmounted(() => {
             type="button"
             :disabled="!canDelete || submitting"
             @click="emit('confirm')"
-            class="rounded-lg bg-[#991B1B] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#7F1D1D] disabled:cursor-not-allowed disabled:opacity-50"
+            class="w-full rounded-lg bg-[#991B1B] px-4 py-2.5 text-sm font-semibold sm:w-auto text-white shadow-xs transition hover:bg-[#7F1D1D] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {{ submitting ? 'Deleting...' : 'Delete room' }}
           </button>

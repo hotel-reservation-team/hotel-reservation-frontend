@@ -29,7 +29,7 @@ export class ApiRequestError extends Error {
 
 export function toApiRequestError(
   error: unknown,
-  context: 'reservation' | 'payment' = 'reservation'
+  context: 'reservation' | 'payment' | 'staff' = 'reservation'
 ): ApiRequestError {
   if (error instanceof ApiRequestError) return error;
 
@@ -60,15 +60,21 @@ export function toApiRequestError(
     403:
       context === 'payment'
         ? 'Access forbidden. You do not have permission to record payments or your account is inactive.'
-        : 'Access forbidden. You do not have permission to access reservations or your account is inactive.',
+        : context === 'staff'
+          ? 'Access forbidden. You do not have permission to manage staff accounts or your account is inactive.'
+          : 'Access forbidden. You do not have permission to access reservations or your account is inactive.',
     404:
       context === 'payment'
         ? 'The requested reservation was not found.'
-        : 'The requested reservation was not found.',
+        : context === 'staff'
+          ? 'The requested staff account was not found.'
+          : 'The requested reservation was not found.',
     422:
       context === 'payment'
         ? 'This payment could not be processed. Please check the payment details and reservation eligibility.'
-        : 'Please review the highlighted fields and try again.',
+        : context === 'staff'
+          ? 'The staff request could not be completed. Please check the details and try again.'
+          : 'Please review the highlighted fields and try again.',
     500: 'Internal server error. Please try again later.',
   };
 
@@ -76,7 +82,7 @@ export function toApiRequestError(
     status === undefined
       ? `Unable to connect to the ${context} service. Please check your connection and try again.`
       : fallbackByStatus[status] ||
-        `${context === 'payment' ? 'Payment' : 'Reservation'} request failed (${status}).`;
+        `${context === 'payment' ? 'Payment' : context === 'staff' ? 'Staff' : 'Reservation'} request failed (${status}).`;
 
   const message =
     status === 401 || status === 403 || status === 500

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import {
   AlertCircle,
   BedDouble,
@@ -14,6 +15,18 @@ import type { Room } from '../../types/room';
 import type { RoomType } from '../../types/roomType';
 import { formatCurrency } from '../../utils/reservationFormat';
 import ReservationPriceSummary from './ReservationPriceSummary.vue';
+
+const route = useRoute();
+
+function queryText(key: string): string {
+  const value = route.query[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function queryNumber(key: string, fallback: number): number {
+  const value = Number(queryText(key));
+  return Number.isInteger(value) && value >= 0 ? value : fallback;
+}
 
 const Field = defineComponent({
   props: {
@@ -68,18 +81,19 @@ const loadError = ref('');
 const rooms = ref<Room[]>([]);
 const roomTypes = ref<RoomType[]>([]);
 const errors = reactive<Record<string, string>>({});
-const today = new Date().toISOString().slice(0, 10);
+const now = new Date();
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
 const form = reactive({
   guestName: props.reservation?.guestName ?? '',
   email: props.reservation?.email ?? '',
   phone: props.reservation?.phone ?? '',
-  checkIn: props.reservation?.checkIn ?? '',
-  checkOut: props.reservation?.checkOut ?? '',
-  adults: props.reservation?.adults ?? 1,
-  children: props.reservation?.children ?? 0,
+  checkIn: props.reservation?.checkIn ?? queryText('checkIn'),
+  checkOut: props.reservation?.checkOut ?? queryText('checkOut'),
+  adults: props.reservation?.adults ?? Math.max(1, queryNumber('adults', 1)),
+  children: props.reservation?.children ?? queryNumber('children', 0),
   roomTypeId: '',
-  roomId: props.reservation?.roomId ?? '',
+  roomId: props.reservation?.roomId ?? queryText('roomId'),
   specialRequests: props.reservation?.specialRequests ?? '',
 });
 
@@ -118,6 +132,15 @@ onMounted(async () => {
     ]);
     rooms.value = roomData;
     roomTypes.value = typeData;
+
+    const availabilityRoomId = queryText('availabilityRoom');
+    const availabilityRoom = roomData.find(
+      (room) => String(room.id) === availabilityRoomId
+    );
+    if (availabilityRoom) {
+      form.roomTypeId = availabilityRoom.roomTypeId;
+      form.roomId = String(availabilityRoom.id);
+    }
 
     if (props.reservation) {
       const currentRoom = roomData.find(
@@ -174,10 +197,14 @@ const availableRooms = computed(() =>
       props.reservation !== undefined &&
       ((props.reservation.roomId && String(room.id) === String(props.reservation.roomId)) ||
         room.roomNumber === props.reservation.roomNumber);
+    const isSelectedFromAvailability =
+      Boolean(queryText('availabilityRoom')) &&
+      String(room.id) === queryText('availabilityRoom');
 
     if (
       (room.roomStatus !== 'Available' || room.housekeepingStatus !== 'Ready') &&
-      !isCurrentRoom
+      !isCurrentRoom &&
+      !isSelectedFromAvailability
     ) {
       return false;
     }
@@ -230,6 +257,8 @@ function validate(): boolean {
   }
   if (!form.checkIn || !isIsoDate(form.checkIn)) {
     errors.checkIn = 'Choose a valid check-in date (YYYY-MM-DD).';
+  } else if (!props.reservation && form.checkIn < today) {
+    errors.checkIn = 'Check-in cannot be in the past.';
   }
   if (!form.checkOut || !isIsoDate(form.checkOut)) {
     errors.checkOut = 'Choose a valid check-out date (YYYY-MM-DD).';

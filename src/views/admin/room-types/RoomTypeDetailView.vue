@@ -87,7 +87,7 @@ function goToEdit(): void {
 
 <template>
   <section class="min-h-screen bg-[#F4F8F1] text-[#0F3D2E]">
-    <div class="mx-auto max-w-7xl space-y-6">
+    <div class="mx-auto min-w-0 max-w-7xl space-y-6">
       <RoomTypePageHeader
         :title="roomType ? `${roomType.name} details` : 'Room Type Details'"
         description="Capacity, facilities, pricing, and inventory for this room category."
@@ -154,7 +154,7 @@ function goToEdit(): void {
                 No image provided
               </div>
             </div>
-            <div class="p-6">
+            <div class="min-w-0 p-4 sm:p-6">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p class="text-xs font-semibold uppercase tracking-[0.12em] text-[#6B7280]">Room type</p>
@@ -193,23 +193,23 @@ function goToEdit(): void {
             </div>
 
             <dl class="mt-5 divide-y divide-[#DCE6DC] text-sm">
-              <div class="flex items-center justify-between py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                 <dt class="text-[#6B7280]">Room type name</dt>
                 <dd class="font-semibold text-[#0F3D2E]">{{ roomType.name }}</dd>
               </div>
-              <div class="flex items-center justify-between py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                 <dt class="text-[#6B7280]">Room type code</dt>
                 <dd class="font-mono font-semibold text-[#0F3D2E]">{{ roomType.code }}</dd>
               </div>
-              <div class="flex items-center justify-between py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                 <dt class="text-[#6B7280]">Guest capacity</dt>
                 <dd class="font-semibold text-[#0F3D2E]">{{ roomType.capacity }} guests</dd>
               </div>
-              <div class="flex items-center justify-between py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                 <dt class="text-[#6B7280]">Base nightly rate</dt>
                 <dd class="font-semibold tabular-nums text-[#0F3D2E]">&#36;{{ roomType.baseRate }} / night</dd>
               </div>
-              <div class="flex items-center justify-between py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                 <dt class="text-[#6B7280]">Assigned rooms</dt>
                 <dd class="font-semibold text-[#0F3D2E]">{{ roomType.roomsCount }} rooms</dd>
               </div>
@@ -233,7 +233,7 @@ function goToEdit(): void {
                 <div
                   v-for="(room, index) in roomType.rooms"
                   :key="index"
-                  class="flex items-center justify-between rounded-lg border border-[#D1D5DB] bg-[#F4F8F1] px-3 py-2"
+                  class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D1D5DB] bg-[#F4F8F1] px-3 py-2"
                 >
                   <span class="text-sm font-medium text-[#174A3A]">
                     {{ relatedRoomLabel(room, index) }}

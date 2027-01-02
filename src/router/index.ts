@@ -11,12 +11,13 @@ import AdminDashboard from "../views/admin/AdminDashboard.vue";
 import DashboadStaff from "../views/staff/DashboadStaff.vue";
 import StaffLayout from "../Layouts/StaffLayout.vue";
 import StaffWorkspaceView from "../views/staff/StaffWorkspaceView.vue";
+import StaffPaymentView from "../views/staff/StaffPaymentView.vue";
+import StaffAvailabilityView from "../views/staff/StaffAvailabilityView.vue";
 import Adminlayout from "../Layouts/Adminlayout.vue";
 import UserList from "../views/admin/users/UserList.vue";
 import CreateUser from "../views/admin/users/CreateUser.vue";
 import UserDetails from "../views/admin/users/UserDetails.vue";
 import EditUser from "../views/admin/users/EditUser.vue";
-import AdminNightRate from "../views/admin/AdminNightRate.vue";
 import AdminReservation from "../views/admin/AdminReservation.vue";
 import AdminReport from "../views/admin/AdminReport.vue";
 import AdminSetting from "../views/admin/Setting/AdminSetting.vue";
@@ -32,6 +33,8 @@ import EditReservation from "../components/reservation/EditReservation.vue";
 import ReservationPayment from "../components/reservation/ReservationPayment.vue";
 import UnauthorizedView from "../views/UnauthorizedView.vue";
 import { dashboardPath, normalizeRole } from "../utils/roles";
+import CheckInView from "../views/admin/CheckInView.vue";
+import CheckOutView from "../views/admin/CheckOutView.vue";
 const routes=[
     {
         path:'/',
@@ -150,8 +153,12 @@ const routes=[
                 props:true,
             },
             {
-                path:'nightrate',
-                component:AdminNightRate
+                path:'check-in',
+                component:CheckInView
+            },
+            {
+                path:'check-out',
+                component:CheckOutView
             },
           
             {
@@ -208,15 +215,15 @@ const routes=[
         children:[
             { path:'', redirect:'/staff/staffdashboard' },
             { path:'staffdashboard', component:DashboadStaff },
-            { path:'availability', component:StaffWorkspaceView, meta:{staffScreen:'availability'} },
+            { path:'availability', component:StaffAvailabilityView },
             { path:'reservations', name:'staff-reservations', component:AdminReservation },
             { path:'reservations/new', name:'staff-reservation-create', component:CreateReservation },
             { path:'reservations/:id', name:'staff-reservation-detail', component:ReservationDetail, props:true },
             { path:'reservations/:id/edit', name:'staff-reservation-edit', component:EditReservation, props:true },
             { path:'reservations/:id/payment', name:'staff-reservation-payment', component:ReservationPayment, props:true },
-            { path:'check-in', component:StaffWorkspaceView, meta:{staffScreen:'check-in'} },
-            { path:'check-out', component:StaffWorkspaceView, meta:{staffScreen:'check-out'} },
-            { path:'payments', component:StaffWorkspaceView, meta:{staffScreen:'payments'} },
+            { path:'check-in', component:CheckInView },
+            { path:'check-out', component:CheckOutView },
+            { path:'payments', component:StaffPaymentView },
             { path:'profile', component:AdminProfileView },
         ]
     },
@@ -252,7 +259,12 @@ router.beforeEach((to) => {
     if (!currentRole) return '/unauthorized';
 
     const requiredRole = to.meta.role;
-    if (typeof requiredRole === 'string' && currentRole !== requiredRole) {
+    const allowedRoles = Array.isArray(requiredRole) ? requiredRole : [requiredRole];
+    const hasRoleRequirement = allowedRoles.some((role) => typeof role === 'string');
+    const isAllowed = allowedRoles.some(
+        (role) => typeof role === 'string' && normalizeRole(role) === currentRole
+    );
+    if (hasRoleRequirement && !isAllowed) {
         return dashboardPath(currentRole) ?? '/unauthorized';
     }
 

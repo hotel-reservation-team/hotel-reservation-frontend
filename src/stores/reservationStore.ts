@@ -84,6 +84,8 @@ export const useReservationStore = defineStore('reservation', () => {
   }
 
   async function lookupByCode(code: string): Promise<void> {
+    if (loadingList.value) return;
+
     const trimmed = code.trim();
     if (!trimmed) {
       lookupActive.value = false;

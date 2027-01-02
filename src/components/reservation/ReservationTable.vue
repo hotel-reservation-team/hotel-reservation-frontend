@@ -35,6 +35,14 @@
           <div class="min-w-0"><dt class="text-xs text-[#88948D]">Payment Status</dt><dd class="mt-1"><PaymentStatusBadge :status="reservation.paymentStatus" :raw-status="reservation.rawPaymentStatus" /></dd></div>
           <div class="col-span-2"><dt class="text-xs text-[#88948D]">Total Price</dt><dd class="mt-0.5 break-words font-semibold tabular-nums text-[#183B30]">{{ formatCurrency(reservation.totalPrice) }}</dd></div>
         </dl>
+        <button
+          v-if="showPaymentAction"
+          type="button"
+          class="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#EFF5F0] px-3 text-xs font-semibold text-[#24634B] hover:bg-[#E6F0E8]"
+          @click="$emit('payment', reservation)"
+        >
+          <CreditCard :size="16" /> Payment options
+        </button>
       </article>
     </div>
     <div class="hidden overflow-x-auto sm:block">
@@ -120,6 +128,16 @@
               >
                 <Ban :size="16" />
               </button>
+              <button
+                v-if="showPaymentAction"
+                type="button"
+                :aria-label="`Open payment options for reservation ${reservation.id}`"
+                title="Payment options"
+                class="rounded-md p-2 text-[#24634B] transition hover:bg-[#EFF5F0]"
+                @click="$emit('payment', reservation)"
+              >
+                <CreditCard :size="16" />
+              </button>
             </div>
           </td>
         </tr>
@@ -130,7 +148,7 @@
 </template>
 
 <script setup lang="ts">
-import { Ban, Eye, Pencil } from 'lucide-vue-next';
+import { Ban, CreditCard, Eye, Pencil } from 'lucide-vue-next';
 import type { Reservation } from '../../types/reservation';
 import {
   formatCurrency,
@@ -140,11 +158,12 @@ import {
 import ReservationStatus from './ReservationStatus.vue';
 import PaymentStatusBadge from './PaymentStatusBadge.vue';
 
-defineProps<{ reservations: Reservation[] }>();
+defineProps<{ reservations: Reservation[]; showPaymentAction?: boolean }>();
 defineEmits<{
   view: [reservation: Reservation];
   edit: [reservation: Reservation];
   cancel: [reservation: Reservation];
+  payment: [reservation: Reservation];
 }>();
 
 function canModify(reservation: Reservation): boolean {
